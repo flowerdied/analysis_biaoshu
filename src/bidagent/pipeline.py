@@ -1,7 +1,8 @@
 import logging
 from pathlib import Path
-from bidagent.models import Report, DimensionFinding
+from bidagent.models import Report, DimensionFinding, Feedback, CandidatePattern
 from bidagent.llm.client import LLMClient
+from bidagent.memory.feedback_store import extract_candidate_patterns
 from bidagent.config import DB_PATH
 from bidagent.parsing.router import parse_file
 from bidagent.parsing.chunker import split_chunks
@@ -57,3 +58,13 @@ def analyze(
     # 6) Critic 审计(传 routing 把复查语料限定到相关 chunk,省 token)
     report = audit_report(report, all_chunks, dimensions, llm, routing=routing)
     return report
+
+
+def apply_feedback(feedback: Feedback, llm: LLMClient) -> list[CandidatePattern]:
+    """流程2:记录反馈 → LLM 提炼候选规律。返回候选规律交人工审查,本函数不直接写库。
+
+    人工审查 gate(由人决定):
+      通过   → save_approved_dimension(DimensionSpec(...), db, approved_by)
+      不通过 → ExperienceStore.add_experience(reason, {...})
+    """
+    return extract_candidate_patterns(feedback, llm)

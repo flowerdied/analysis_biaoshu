@@ -11,7 +11,7 @@ def test_cli_smoke_without_api_key(tender_pdf, tmp_path, monkeypatch):
     # 无 API key → 应给出清晰错误而非堆栈
     env = os.environ.copy(); env.pop("BIDAGENT_API_KEY", None)
     proc = subprocess.run(
-        [sys.executable, "-m", "bidagent.cli", tender_pdf, "--db", str(tmp_path/"t.db")],
+        [sys.executable, "-m", "bidagent.cli", "analyze", tender_pdf, "--db", str(tmp_path/"t.db")],
         capture_output=True, text=True, env=env,
     )
     assert proc.returncode != 0

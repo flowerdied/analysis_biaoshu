@@ -5,14 +5,13 @@ from bidagent.parsing.pdf_digital import is_scanned_pdf, parse_digital_pdf
 
 @pytest.fixture
 def text_pdf(tmp_path):
-    # fitz 默认 base-14 字体不含 CJK 字形,中文会被替换成方块导致抽取乱码。
-    # 这里用 PyMuPDF 内置的 CJK 字体('china-s')插入,确保文字可被正确抽取。
     p = tmp_path / "t.pdf"
     doc = fitz.open()
     page = doc.new_page()
-    page.insert_text(
-        (72, 72), "投标人须知前附表 限价金额 100 万元 整 投标截止时间", fontname="china-s"
-    )
+    # ASCII text with default font (helv) — deterministic & portable; parser is font-agnostic
+    # insert_text returns the line count (>=1) on success, 0 if nothing inserted
+    rc = page.insert_text((72, 72), "Tender Notice maximum price 100 million yuan")
+    assert rc >= 1, "insert_text failed; fixture not usable"
     doc.save(str(p))
     doc.close()
     return str(p)
@@ -37,4 +36,27 @@ def test_parse_digital_pdf_emits_page_chunk(text_pdf):
     c = chunks[0]
     assert c.doc_id == "doc1"
     assert c.page_start == 1 and c.page_end == 1
-    assert "限价" in c.content
+    assert "maximum price" in c.content
+
+
+@pytest.fixture
+def multi_page_pdf(tmp_path):
+    p = tmp_path / "multi.pdf"
+    doc = fitz.open()
+    for label in ["PAGE ONE content here", "PAGE TWO content here"]:
+        page = doc.new_page()
+        # insert_text returns the line count (>=1) on success, 0 if nothing inserted
+        rc = page.insert_text((72, 72), label)
+        assert rc >= 1
+    doc.save(str(p))
+    doc.close()
+    return str(p)
+
+
+def test_parse_digital_pdf_multi_page_numbers(multi_page_pdf):
+    chunks = parse_digital_pdf(multi_page_pdf, "docM")
+    assert len(chunks) == 2
+    assert chunks[0].page_start == 1 and chunks[0].page_end == 1
+    assert chunks[1].page_start == 2 and chunks[1].page_end == 2
+    assert "PAGE ONE" in chunks[0].content
+    assert "PAGE TWO" in chunks[1].content

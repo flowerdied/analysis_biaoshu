@@ -13,6 +13,9 @@ def is_scanned_pdf(path: str, min_text_chars: int = 20) -> bool:
     判定规则:只要存在某一页的可抽取纯文本字符数 >= min_text_chars,即认为
     该 PDF 是"数字版"(born-digital,文字可选可搜);否则视为扫描件,需走 OCR。
     """
+    # TODO(robustness): "any single page has text => digital" misclassifies scanned bids
+    # that carry a digital cover/title page. Consider requiring a fraction of pages with
+    # extractable text (e.g. >=50%) once we have real scanned samples to tune against.
     doc = fitz.open(path)
     try:
         for page in doc:

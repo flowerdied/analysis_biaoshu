@@ -19,10 +19,18 @@ def looks_like_table(text: str) -> bool:
     return pipe_lines >= max(2, len(lines) // 2)
 
 def split_chunks(chunks: list[Chunk], max_chars: int = CHUNK_MAX_CHARS) -> list[Chunk]:
-    """Split over-long chunks so each output content <= max_chars (hard cap).
-    Page/section metadata preserved on every derived chunk. Assumes single-pass chunking (the pipeline calls it once); do not re-split already-split chunks."""
+    """Split over-long TEXT chunks so each output content <= max_chars (hard cap).
+
+    Page/section metadata preserved on every derived chunk. TABLE chunks are kept
+    ATOMIC (never split) — splitting a markdown table mid-row breaks its structure
+    and corrupts downstream extraction. Assumes single-pass chunking (the pipeline
+    calls it once); do not re-split already-split chunks.
+    """
     out: list[Chunk] = []
     for ch in chunks:
+        if ch.chunk_type == "table":
+            out.append(ch)  # 表格原子化:不切(即便超长),保住表结构
+            continue
         if len(ch.content) <= max_chars:
             out.append(ch)
             continue

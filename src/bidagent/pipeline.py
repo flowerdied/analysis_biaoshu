@@ -3,7 +3,7 @@ from pathlib import Path
 from bidagent.models import Report, DimensionFinding, Feedback, CandidatePattern
 from bidagent.llm.client import LLMClient
 from bidagent.memory.feedback_store import extract_candidate_patterns
-from bidagent.config import DB_PATH
+from bidagent.config import DB_PATH, OUTPUT_DIR
 from bidagent.parsing.router import parse_file
 from bidagent.parsing.chunker import split_chunks
 from bidagent.schema.dimension_lib import load_dimensions
@@ -12,6 +12,7 @@ from bidagent.extraction.router import route_chunks_to_dimensions, chunk_map
 from bidagent.extraction.extractor import extract_from_chunks
 from bidagent.extraction.reducer import reduce_findings
 from bidagent.audit.critic import audit_report
+from bidagent import persistence
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +22,7 @@ def analyze(
     *,
     enable_ocr: bool = False,
     db_path: str = DB_PATH,
+    out_dir: str | None = None,
 ) -> Report:
     # 1) 解析所有文件 → chunks(带页码/章节)。单个文件解析失败不影响其余。
     all_chunks = []
@@ -57,6 +59,13 @@ def analyze(
     )
     # 6) Critic 审计(传 routing 把复查语料限定到相关 chunk,省 token)
     report = audit_report(report, all_chunks, dimensions, llm, routing=routing)
+
+    # 7)(可选)持久化中间产物供人工核验:切分后的 chunks + 最终 report
+    if out_dir:
+        run_dir = persistence.make_run_dir(out_dir, names or [Path(p).name for p in paths])
+        artifacts = persistence.dump_artifacts(all_chunks, report, run_dir)
+        logger.info("中间产物已落盘 → %s", run_dir)
+        report.summary = str(run_dir)  # 记下落盘位置,方便回查
     return report
 
 

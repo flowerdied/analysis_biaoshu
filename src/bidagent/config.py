@@ -10,3 +10,4 @@ API_KEY = os.getenv("BIDAGENT_API_KEY", "")
 DB_PATH = os.getenv("BIDAGENT_DB_PATH", "bidagent.db")
 VECTOR_DIR = os.getenv("BIDAGENT_VECTOR_DIR", ".bidagent_vectors")
 CHUNK_MAX_CHARS = 2000
+OUTPUT_DIR = os.getenv("BIDAGENT_OUTPUT_DIR", "output")

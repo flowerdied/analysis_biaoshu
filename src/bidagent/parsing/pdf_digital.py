@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import fitz
@@ -5,6 +6,9 @@ import pymupdf4llm
 
 from bidagent.models import Chunk
 from bidagent.parsing.chunker import looks_like_table
+
+# markdown 表头分隔行,如 |---|---| 或 |:--:|---|
+_HEADER_SEP_RE = re.compile(r"^\s*\|[\s:|-]+\|\s*$")
 
 
 def is_scanned_pdf(path: str, min_text_chars: int = 20) -> bool:
@@ -50,14 +54,52 @@ def parse_digital_pdf(path: str, doc_id: str) -> list[Chunk]:
             page_no = idx
         if not text.strip():
             continue
+        content = text.strip()
         chunks.append(
             Chunk(
                 id=f"{doc_id}-p{page_no}",
                 doc_id=doc_id,
                 page_start=page_no,
                 page_end=page_no,
-                content=text.strip(),
-                chunk_type="table" if looks_like_table(text) else "text",
+                content=content,
+                chunk_type="table" if looks_like_table(content) else "text",
             )
         )
-    return chunks
+    return _merge_cross_page_tables(chunks)
+
+
+def _merge_cross_page_tables(chunks: list[Chunk]) -> list[Chunk]:
+    """合并被分页打断的同一张表(仅 PDF 跨页场景)。
+
+    相邻两个 table chunk,若后者是前者的续表(前者以表行结尾、后者以表行
+    或表头分隔行开头),则合并:内容拼接,page_end 扩展到后者的页。
+    """
+    merged: list[Chunk] = []
+    for ch in chunks:
+        if (
+            ch.chunk_type == "table"
+            and merged
+            and merged[-1].chunk_type == "table"
+            and _is_table_continuation(ch.content, merged[-1].content)
+        ):
+            prev = merged[-1]
+            prev.content = prev.content + "\n" + ch.content
+            prev.page_end = ch.page_end
+        else:
+            merged.append(ch)
+    return merged
+
+
+def _is_table_continuation(current: str, prev: str) -> bool:
+    """当前页是否像上一张表的续表。
+
+    判定:上一页以表格行(含 |)结尾,且当前页第一行是表格行
+    (普通数据行,或表头分隔行 |---|——跨页续表常见现象)。
+    """
+    prev_lines = [l for l in prev.splitlines() if l.strip()]
+    cur_lines = [l for l in current.splitlines() if l.strip()]
+    if not prev_lines or not cur_lines:
+        return False
+    prev_ends_table = "|" in prev_lines[-1]
+    cur_starts_table = "|" in cur_lines[0] or bool(_HEADER_SEP_RE.match(cur_lines[0]))
+    return prev_ends_table and cur_starts_table

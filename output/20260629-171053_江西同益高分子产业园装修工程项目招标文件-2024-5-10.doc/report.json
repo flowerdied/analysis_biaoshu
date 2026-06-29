@@ -1,0 +1,140 @@
+{
+  "doc_id": "江西同益高分子产业园装修工程项目招标文件-2024-5-10.doc",
+  "dimensions": [
+    {
+      "dimension_id": "D1",
+      "dimension_name": "投标资格(资质/人员/业绩)",
+      "category": "资格",
+      "found": false,
+      "value": "",
+      "requirement_type": "实质性",
+      "evidence": [],
+      "confidence": 0.0,
+      "hidden": false,
+      "risk_flag": "正常"
+    },
+    {
+      "dimension_id": "D2",
+      "dimension_name": "最高限价(限标价)",
+      "category": "价格",
+      "found": false,
+      "value": "",
+      "requirement_type": "实质性",
+      "evidence": [],
+      "confidence": 0.0,
+      "hidden": false,
+      "risk_flag": "正常"
+    },
+    {
+      "dimension_id": "D3",
+      "dimension_name": "工程信息/工期",
+      "category": "技术",
+      "found": false,
+      "value": "",
+      "requirement_type": "信息性",
+      "evidence": [],
+      "confidence": 0.0,
+      "hidden": false,
+      "risk_flag": "正常"
+    },
+    {
+      "dimension_id": "D4",
+      "dimension_name": "合同/付款",
+      "category": "商务",
+      "found": false,
+      "value": "",
+      "requirement_type": "信息性",
+      "evidence": [],
+      "confidence": 0.0,
+      "hidden": false,
+      "risk_flag": "正常"
+    },
+    {
+      "dimension_id": "D5",
+      "dimension_name": "评选方式",
+      "category": "技术",
+      "found": false,
+      "value": "",
+      "requirement_type": "评分项",
+      "evidence": [],
+      "confidence": 0.0,
+      "hidden": false,
+      "risk_flag": "正常"
+    },
+    {
+      "dimension_id": "D6",
+      "dimension_name": "截止时间",
+      "category": "商务",
+      "found": false,
+      "value": "",
+      "requirement_type": "实质性",
+      "evidence": [],
+      "confidence": 0.0,
+      "hidden": false,
+      "risk_flag": "正常"
+    },
+    {
+      "dimension_id": "D7",
+      "dimension_name": "其他特殊要求",
+      "category": "商务",
+      "found": false,
+      "value": "",
+      "requirement_type": "信息性",
+      "evidence": [],
+      "confidence": 0.0,
+      "hidden": false,
+      "risk_flag": "正常"
+    },
+    {
+      "dimension_id": "D8",
+      "dimension_name": "投标保证金",
+      "category": "商务",
+      "found": false,
+      "value": "",
+      "requirement_type": "实质性",
+      "evidence": [],
+      "confidence": 0.0,
+      "hidden": false,
+      "risk_flag": "正常"
+    },
+    {
+      "dimension_id": "D9",
+      "dimension_name": "投标有效期",
+      "category": "商务",
+      "found": false,
+      "value": "",
+      "requirement_type": "实质性",
+      "evidence": [],
+      "confidence": 0.0,
+      "hidden": false,
+      "risk_flag": "正常"
+    },
+    {
+      "dimension_id": "D10",
+      "dimension_name": "文件编制/封装/签章/份数",
+      "category": "商务",
+      "found": false,
+      "value": "",
+      "requirement_type": "实质性",
+      "evidence": [],
+      "confidence": 0.0,
+      "hidden": false,
+      "risk_flag": "正常"
+    },
+    {
+      "dimension_id": "D11",
+      "dimension_name": "废标/否决条款汇总",
+      "category": "法律",
+      "found": false,
+      "value": "",
+      "requirement_type": "实质性",
+      "evidence": [],
+      "confidence": 0.0,
+      "hidden": false,
+      "risk_flag": "正常"
+    }
+  ],
+  "missing_dimensions": [],
+  "conflicts": [],
+  "summary": ""
+}

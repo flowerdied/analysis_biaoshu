@@ -60,3 +60,6 @@ class CandidatePattern(BaseModel):
     find_hints: list[str]
     locate_in: list[str]
     reason: str
+
+class PatternList(BaseModel):
+    patterns: list[CandidatePattern] = Field(default_factory=list)

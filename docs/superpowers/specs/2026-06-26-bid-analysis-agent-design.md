@@ -100,6 +100,15 @@
 2. **结构还原 + 标注**:保留表头/合并单元格/行顺序;**跨页表格合并**;每表标注 `doc_id / page_range / 表格类型(报价/资格/评分)/ 所属章节`。
 3. **整表作为"结构化 chunk"**:进入 map-reduce,**带页码**;按维度路由(如"评分标准"维度只去评分表 chunk 找)。
 
+#### 4.2.1 旧版二进制格式(`.doc` / `.xls`)
+标书常以旧版 Office 二进制格式提交,`python-docx`/`openpyxl` 读不了,需在路由层分流处理(实现见 `parsing/router.py` + `office_convert.py` + `xls_parser.py`):
+
+- **`.xls`** → **xlrd**(纯 Python,无系统依赖)直接解析,输出与 `.xlsx` 同构(markdown 表格行 + table_type 猜测 + sheet 定位)。开箱即用。
+- **`.doc`** → **LibreOffice (soffice) 转换**:`.doc` → `.docx`(headless,独立 UserInstallation profile 避免并发锁)→ 复用 `parse_docx`。保真度最高、表格完整、本地/私有(标书不外传)。**需本机装一次 LibreOffice**;soffice 缺失时给出清晰可操作错误;`BIDAGENT_SOFFICE` 环境变量可覆盖路径。
+- `.docx` / `.xlsx` / `.pdf` 走原有解析路径,不受影响。
+
+> 选型理由:旧版 `.doc` 无好用的纯 Python 解析器,要保住表格只能靠 LibreOffice 或 MS Word COM;`.xls` 有成熟的 xlrd。云端转换 API 因标书的商业敏感性(隐私/合规)被排除。
+
 ### 4.3 全面读 — 同要点散落各处(问题 3)
 向量 top-K 检索 recall 低,不适合"穷尽覆盖"。改用:
 
@@ -194,7 +203,7 @@ Report = {"doc_id": str, "dimensions":[...], "missing_dimensions":[...],
 
 ## 6. 实现流程(pipeline)
 
-1. **识别输入文档类型**(PDF/Word/Excel),路由到不同处理。
+1. **识别输入文档类型**(PDF/Word/Excel),路由到不同处理。**含旧版二进制格式**:`.doc` 经 LibreOffice 转 `.docx`、`.xls` 经 xlrd 解析(见 4.2.1)。
 2. **按类型解析**;表格走表格解析器;扫描件走 OCR。
 3. **结构化存储**(带页码/章节/表格类型的 chunk),供大模型多次调用访问。
 4. **调用大模型做要点提取**(map-reduce + 路由,见 4.3/4.4)。

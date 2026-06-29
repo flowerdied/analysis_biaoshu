@@ -23,12 +23,14 @@ def find_soffice() -> str | None:
     return None
 
 
-def convert_to(path: str, target_suffix: str, outdir: str) -> str:
+def convert_to(path: str, target_suffix: str, outdir: str, *, retries: int = 3) -> str:
     """用 LibreOffice 把 .doc/.xls/.ppt 转成 .docx/.xlsx/.pptx。返回输出文件路径。
 
     需要本机装好 LibreOffice(或设 BIDAGENT_SOFFICE 指向 soffice.exe)。
-    用独立的 UserInstallation profile 避免并发实例的锁冲突。
+    soffice --headless 对 profile 锁敏感、背靠背调用偶发失败,故带重试 + 每次新 profile。
     """
+    import time
+
     soffice = find_soffice()
     if not soffice:
         raise RuntimeError(
@@ -36,22 +38,32 @@ def convert_to(path: str, target_suffix: str, outdir: str) -> str:
             "或设置环境变量 BIDAGENT_SOFFICE 指向 soffice.exe 路径"
         )
     Path(outdir).mkdir(parents=True, exist_ok=True)
-    profile = Path(outdir) / f"_lo_profile_{os.getpid()}"
-    cmd = [
-        soffice, "--headless", "--norestore", "--nologo", "--nofirststartwizard",
-        f"-env:UserInstallation={profile.as_uri()}",  # 正确的 file:/// URI(Windows 下 file://C:\.. 会失败)
-        "--convert-to", target_suffix,
-        "--outdir", str(outdir),
-        str(path),
-    ]
-    try:
-        subprocess.run(cmd, check=True, capture_output=True, timeout=180)
-    except subprocess.CalledProcessError as e:
-        detail = (e.stderr or b"").decode("utf-8", "ignore") + " | " + (e.stdout or b"").decode("utf-8", "ignore")
-        raise RuntimeError(
-            f"LibreOffice 转换失败 ({target_suffix}): {detail[:500]}"
-        ) from e
     out = Path(outdir) / f"{Path(path).stem}.{target_suffix}"
-    if not out.exists():
-        raise RuntimeError(f"LibreOffice 转换未产出预期文件: {out}")
-    return str(out)
+
+    last_err = "未知错误"
+    for attempt in range(retries):
+        profile = Path(outdir) / f"_lo_profile_{os.getpid()}_{attempt}"  # 每次新 profile,避开残留锁
+        cmd = [
+            soffice, "--headless", "--norestore", "--nologo", "--nofirststartwizard",
+            f"-env:UserInstallation={profile.as_uri()}",  # 正确的 file:/// URI(Windows 下 file://C:\.. 会失败)
+            "--convert-to", target_suffix,
+            "--outdir", str(outdir),
+            str(path),
+        ]
+        try:
+            subprocess.run(cmd, check=True, capture_output=True, timeout=180)
+        except subprocess.CalledProcessError as e:
+            last_err = "rc=" + str(e.returncode) + " | " + (
+                (e.stderr or b"").decode("utf-8", "ignore") + " | " + (e.stdout or b"").decode("utf-8", "ignore")
+            )[:300]
+            time.sleep(1 + attempt)  # 退避:1s, 2s
+            continue
+        except subprocess.TimeoutExpired:
+            last_err = "soffice 超时(>180s)"
+            time.sleep(1 + attempt)
+            continue
+        if out.exists():
+            return str(out)
+        last_err = f"未产出预期文件 {out}"
+        time.sleep(1 + attempt)
+    raise RuntimeError(f"LibreOffice 转换失败 ({target_suffix}),重试 {retries} 次仍失败: {last_err}")

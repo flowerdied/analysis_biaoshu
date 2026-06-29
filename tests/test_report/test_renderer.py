@@ -21,3 +21,33 @@ def test_render_flags_conflicts():
                conflicts=[Conflict(dimension_id="D2", description="不一致", pages=[1, 3])])
     md = render_report(r)
     assert "不一致" in md
+
+
+def test_render_found_false_no_value_no_evidence():
+    f = DimensionFinding(dimension_id="D9", dimension_name="投标有效期", category="商务", found=False)
+    r = Report(doc_id="d", dimensions=[f], missing_dimensions=[], conflicts=[])
+    md = render_report(r)
+    assert "❌ 否" in md
+    assert "内容" not in md       # no value line
+    assert "来源" not in md       # no evidence line
+
+
+def test_render_empty_report():
+    r = Report(doc_id="empty", dimensions=[], missing_dimensions=[], conflicts=[])
+    md = render_report(r)
+    assert "(无)" in md           # the empty-list placeholders
+
+
+def test_render_confidence_format():
+    f = DimensionFinding(dimension_id="D2", dimension_name="限价", category="价格", found=True,
+                         value="x", confidence=0.9)
+    r = Report(doc_id="d", dimensions=[f], missing_dimensions=[], conflicts=[])
+    md = render_report(r)
+    assert "90%" in md
+
+
+def test_render_conflict_pages_joined():
+    r = Report(doc_id="d", dimensions=[], missing_dimensions=[],
+               conflicts=[Conflict(dimension_id="D2", description="不一致", pages=[1, 3])])
+    md = render_report(r)
+    assert "页 1, 3" in md         # joined, not "页 [1, 3]"

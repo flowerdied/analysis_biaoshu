@@ -18,6 +18,6 @@
 {% endfor %}
 
 ## 三、冲突(同一维度多处不一致)
-{% for c in report.conflicts %}- ⚠️ {{ c.dimension_id }}: {{ c.description }}(页 {{ c.pages }})
+{% for c in report.conflicts %}- ⚠️ {{ c.dimension_id }}: {{ c.description }}(页 {{ c.pages | join(", ") }})
 {% else %}- (无)
 {% endfor %}

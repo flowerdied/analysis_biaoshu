@@ -52,7 +52,7 @@
   name: 投标保证金
   category: 商务
   requirement_type: 实质性
-  find_hints: [投标保证金, 保函, 电汇, 保险, 递交, 退还]
+  find_hints: [投标保证金, 投标担保, 投标保证, 保证金, 担保, 保函, 电汇, 保险, 递交, 退还]
   locate_in: [投标人须知, 投标保证金]
   description: 金额、形式、递交账户、退还条件(漏交废标)
 - id: D9

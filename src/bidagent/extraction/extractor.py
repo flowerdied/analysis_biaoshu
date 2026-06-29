@@ -13,9 +13,10 @@ def build_prompt(dim: DimensionSpec, chunk: Chunk) -> str:
         f"标书内容(页码 {chunk.page_start}-{chunk.page_end},章节「{chunk.section_path or '未知'}」):\n"
         f"\"\"\"\n{chunk.content}\n\"\"\"\n\n"
         f"要求:\n"
-        f"1) 若该段提到了本维度,found=true,并在 value 写明具体要求;evidence 必须给出本段原文逐字引用(verbatim_quote)与页码(page={chunk.page_start})和 chunk_id={chunk.id}。\n"
-        f"2) 若未提到,found=false,其余字段留空。\n"
-        f"3) verbatim_quote 必须是上面内容的精确子串,不得改写或臆造。\n"
+        f"1) 若该段提到了本维度,found=true。value 用【一句话】提炼该维度在本段的具体要求,只写关键事实(金额/期限/形式/比例/条件等),≤60字,严禁照搬原文整段、严禁把多句原文拼进 value。\n"
+        f"   evidence 必须给出本段原文逐字引用(verbatim_quote)+页码(page={chunk.page_start})+chunk_id={chunk.id}。\n"
+        f"2) 若未提到,found=false,value 与 evidence 留空。\n"
+        f"3) verbatim_quote 必须是上面内容的精确子串(可含原文标点),不得改写或臆造。\n"
         f"4) dimension_id 填 {dim.id},dimension_name 填 {dim.name},category 填 {dim.category}。"
     )
 

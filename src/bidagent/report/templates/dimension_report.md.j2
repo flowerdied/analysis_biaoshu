@@ -1,0 +1,23 @@
+{# src/bidagent/report/templates/dimension_report.md.j2 #}
+# 标书分析报告 · {{ report.doc_id }}
+
+## 一、要点维度
+{% for d in report.dimensions %}
+### {{ d.dimension_id }} · {{ d.dimension_name }}
+- **类别**: {{ d.category }} | **要求类型**: {{ d.requirement_type }} | **风险**: {{ d.risk_flag }} | **置信度**: {{ "%.0f"|format(d.confidence * 100) }}%
+- **是否找到**: {{ "✅ 是" if d.found else "❌ 否" }}
+{% if d.value %}- **内容**: {{ d.value }}{% endif %}
+{% for e in d.evidence %}
+  - 📄 来源: 第 {{ e.page }} 页 · `{{ e.verbatim_quote }}` (chunk={{ e.chunk_id }})
+{% endfor %}
+{% endfor %}
+
+## 二、未找到 / 可能遗漏维度
+{% for m in report.missing_dimensions %}- ⚠️ {{ m }}
+{% else %}- (无)
+{% endfor %}
+
+## 三、冲突(同一维度多处不一致)
+{% for c in report.conflicts %}- ⚠️ {{ c.dimension_id }}: {{ c.description }}(页 {{ c.pages }})
+{% else %}- (无)
+{% endfor %}

@@ -12,7 +12,7 @@ def test_cli_smoke_without_api_key(tender_pdf, tmp_path, monkeypatch):
     env = os.environ.copy(); env.pop("BIDAGENT_API_KEY", None)
     proc = subprocess.run(
         [sys.executable, "-m", "bidagent.cli", "analyze", tender_pdf, "--db", str(tmp_path/"t.db")],
-        capture_output=True, text=True, env=env,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
     )
     assert proc.returncode != 0
-    assert "API_KEY" in proc.stdout or "API_KEY" in proc.stderr or "未配置" in proc.stderr
+    assert "API_KEY" in (proc.stdout or "") or "API_KEY" in (proc.stderr or "") or "未配置" in (proc.stderr or "")

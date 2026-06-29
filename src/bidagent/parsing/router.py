@@ -24,6 +24,9 @@ def parse_file(path: str, doc_id: str, *, enable_ocr: bool = False) -> list[Chun
         from bidagent.parsing.docx_parser import parse_docx
         return parse_docx(path, doc_id)
     if kind == "xlsx":
+        if Path(path).suffix.lower() == ".xls":
+            from bidagent.parsing.xls_parser import parse_xls
+            return parse_xls(path, doc_id)
         from bidagent.parsing.xlsx_parser import parse_xlsx
         return parse_xlsx(path, doc_id)
     raise ValueError(f"无法解析: {kind}")

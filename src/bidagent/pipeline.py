@@ -1,4 +1,5 @@
 import logging
+from typing import Callable
 from pathlib import Path
 from bidagent.models import Report, DimensionFinding, Feedback, CandidatePattern
 from bidagent.llm.client import LLMClient
@@ -23,7 +24,17 @@ def analyze(
     enable_ocr: bool = False,
     db_path: str = DB_PATH,
     out_dir: str | None = None,
+    progress_callback: Callable[[str, str, float], None] | None = None,
 ) -> Report:
+    def _progress(stage: str, message: str, percent: float):
+        if progress_callback:
+            try:
+                progress_callback(stage, message, percent)
+            except Exception:
+                pass  # 回调异常不中断分析
+
+    _progress("parsing", "正在解析文档...", 5)
+
     # 1) 解析所有文件 → chunks(带页码/章节)。单个文件解析失败不影响其余。
     all_chunks = []
     names: list[str] = []
@@ -39,17 +50,22 @@ def analyze(
         names.append(Path(path).name)
     all_chunks = split_chunks(all_chunks)
     logger.info("合计 %d chunks(切分后)", len(all_chunks))
+    _progress("parsing", f"解析完成，共 {len(all_chunks)} 个文本块", 15)
 
     # 2) 维度库 = YAML 种子 + 人工审查通过项
     dimensions = load_dimensions(extra=load_approved_dimensions(db_path))
+    _progress("extracting", f"加载 {len(dimensions)} 个维度规则", 20)
 
     # 3) Tier1 路由:维度 ↔ chunk
     routing = route_chunks_to_dimensions(all_chunks, dimensions)
+    _progress("extracting", "正在提取维度内容...", 30)
 
     # 4) Tier2 提取(map)→ 归并去重 + 冲突(reduce)
     findings = extract_from_chunks(routing, chunk_map(all_chunks), dimensions, llm)
+    _progress("extracting", f"提取完成，共 {len(findings)} 条发现", 60)
     merged, conflicts = reduce_findings(findings)
     logger.info("提取 %d 条 finding → 归并 %d 维度, %d 冲突", len(findings), len(merged), len(conflicts))
+    _progress("reducing", "合并结果与冲突检测完成", 75)
 
     # 5) 未命中任何 chunk 的维度 → 视为缺失
     missing = [d.id for d in dimensions if not routing.get(d.id)]
@@ -58,7 +74,9 @@ def analyze(
         dimensions=merged, missing_dimensions=missing, conflicts=conflicts,
     )
     # 6) Critic 审计(传 routing 把复查语料限定到相关 chunk,省 token)
+    _progress("auditing", "正在审计证据可靠性...", 85)
     report = audit_report(report, all_chunks, dimensions, llm, routing=routing)
+    _progress("auditing", "审计完成", 95)
 
     # 7)(可选)持久化中间产物供人工核验:切分后的 chunks + 最终 report
     if out_dir:
@@ -66,6 +84,8 @@ def analyze(
         artifacts = persistence.dump_artifacts(all_chunks, report, run_dir)
         logger.info("中间产物已落盘 → %s", run_dir)
         report.summary = str(run_dir)  # 记下落盘位置,方便回查
+
+    _progress("complete", "分析完成", 100)
     return report
 
 

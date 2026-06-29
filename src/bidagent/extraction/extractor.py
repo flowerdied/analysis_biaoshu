@@ -1,0 +1,42 @@
+from bidagent.models import Chunk, DimensionSpec, DimensionFinding
+from bidagent.llm.client import LLMClient
+
+def build_prompt(dim: DimensionSpec, chunk: Chunk) -> str:
+    return (
+        f"你是招标文件分析专家。请从下面这一段标书内容中,提取维度【{dim.name}】的要求。\n"
+        f"维度说明:{dim.description or '(无)'}\n"
+        f"该维度属【{dim.requirement_type}】要求。\n\n"
+        f"标书内容(页码 {chunk.page_start}-{chunk.page_end},章节「{chunk.section_path or '未知'}」):\n"
+        f"\"\"\"\n{chunk.content}\n\"\"\"\n\n"
+        f"要求:\n"
+        f"1) 若该段提到了本维度,found=true,并在 value 写明具体要求;evidence 必须给出本段原文逐字引用(verbatim_quote)与页码(page={chunk.page_start})和 chunk_id={chunk.id}。\n"
+        f"2) 若未提到,found=false,其余字段留空。\n"
+        f"3) verbatim_quote 必须是上面内容的精确子串,不得改写或臆造。\n"
+        f"4) dimension_id 填 {dim.id},dimension_name 填 {dim.name},category 填 {dim.category}。"
+    )
+
+def extract_from_chunks(
+    routing: dict[str, list[str]],
+    chunks_by_id: dict[str, Chunk],
+    dimensions: list[DimensionSpec],
+    llm: LLMClient,
+) -> list[DimensionFinding]:
+    dims_by_id = {d.id: d for d in dimensions}
+    findings: list[DimensionFinding] = []
+    for dim_id, chunk_ids in routing.items():
+        dim = dims_by_id[dim_id]
+        for cid in chunk_ids:
+            chunk = chunks_by_id[cid]
+            f = llm.extract(build_prompt(dim, chunk), DimensionFinding, tier="tier2")
+            f.dimension_id = dim.id
+            f.dimension_name = dim.name
+            f.category = dim.category
+            if dim.requirement_type and not f.requirement_type:
+                f.requirement_type = dim.requirement_type
+            for _e in f.evidence:  # 回填溯源元数据,保证页码/chunk_id 可靠
+                if not _e.chunk_id:
+                    _e.chunk_id = chunk.id
+                if not _e.page:
+                    _e.page = chunk.page_start
+            findings.append(f)
+    return findings

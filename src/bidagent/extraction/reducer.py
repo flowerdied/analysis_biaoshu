@@ -41,16 +41,26 @@ def reduce_findings(
             # A single confident chunk beats many agreeing lower-confidence chunks. Consider
             # boosting when multiple chunks AGREE on the same normalized value. Needs real
             # tender data to calibrate; conflict detection + critic compensate for now.
-            # group distinct values by normalized form so formatting/currency variants
-            # ("100万元" / "100 万元" / "人民币100万元") don't trigger false conflicts
+            # 先按归一化值分组(去掉货币/标点/空格差异,让 "100万元"/"100 万元"/"人民币100万元" 算同值)
             norm_groups: dict[str, list[str]] = {}
             for g in positives:
                 if g.value:
                     norm_groups.setdefault(_normalize_value(g.value), []).append(g.value)
-            if len(norm_groups) > 1:
+            # 冲突检测:只在"同一事项(去数字后骨架相同)但数字矛盾"时判冲突。
+            # 标书一个维度常有多侧面(付款=预付款/质保金/违约),骨架不同 → 互补,不算冲突
+            # (各侧面见 evidence);只有同事项给不同数字(如 50万 vs 80万、工期60天 vs 90天)才算真冲突。
+            skeletons: dict[str, list[str]] = {}
+            for norm, originals in norm_groups.items():
+                skel = re.sub(r"\d+", "", norm).strip()
+                skeletons.setdefault(skel, []).append(originals[0])
+            real_conflicts = [sk for sk, vals in skeletons.items() if len(vals) > 1 and sk]
+            if real_conflicts:
+                desc = "; ".join(
+                    f"同一事项『{sk}』出现矛盾取值: {skeletons[sk]}" for sk in real_conflicts
+                )
                 conflicts.append(Conflict(
                     dimension_id=dim_id,
-                    description=f"维度 {dim_id} 在多处出现不一致取值: {sorted(norm_groups.keys())}",
+                    description=desc,
                     pages=sorted({e.page for g in positives for e in g.evidence}),
                 ))
             merged.append(base)

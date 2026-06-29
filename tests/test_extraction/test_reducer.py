@@ -52,3 +52,28 @@ def test_multi_dimension_independence():
     assert len(merged) == 2
     assert conflicts == []
     assert {m.dimension_id for m in merged} == {"D2", "D8"}
+
+def test_complementary_facets_no_conflict():
+    # 付款的不同侧面(预付款/质保金/违约)—— 骨架不同 → 互补,不是冲突
+    fs = [
+        _f("D4", "预付款10%", 1, 0.8),
+        _f("D4", "质保金5%", 2, 0.85),
+        _f("D4", "逾期违约每日2万", 3, 0.7),
+    ]
+    merged, conflicts = reduce_findings(fs)
+    assert conflicts == []  # 三个不同侧面,骨架各异,不应判冲突
+    assert len(merged[0].evidence) == 3  # 各侧面证据都保留
+
+def test_numeric_contradiction_is_conflict():
+    # 同一事项(保证金)给不同数字 → 真冲突
+    fs = [_f("D8", "投标保证金50万", 1, 0.8), _f("D8", "投标保证金80万", 3, 0.7)]
+    merged, conflicts = reduce_findings(fs)
+    assert len(conflicts) == 1
+    assert conflicts[0].dimension_id == "D8"
+
+def test_same_skeleton_same_number_no_conflict():
+    # 同事项同数字(只是表述略异)→ 不算冲突
+    fs = [_f("D9", "投标有效期30天", 1, 0.8), _f("D9", "投标有效期30日历天", 3, 0.9)]
+    merged, conflicts = reduce_findings(fs)
+    assert conflicts == []
+

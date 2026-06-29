@@ -6,11 +6,12 @@ from bidagent.models import DimensionSpec
 
 
 def _connect(db: str) -> sqlite3.Connection:
-    return sqlite3.connect(db)
+    return sqlite3.connect(db, timeout=5.0)
 
 
 def init_db(db: str) -> None:
     with _connect(db) as conn:
+        conn.execute("PRAGMA journal_mode=WAL")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS approved_dimensions (

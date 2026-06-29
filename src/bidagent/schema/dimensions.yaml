@@ -1,0 +1,78 @@
+# src/bidagent/schema/dimensions.yaml
+- id: D1
+  name: 投标资格(资质/人员/业绩)
+  category: 资格
+  requirement_type: 实质性
+  find_hints: [资质, 等级, 持有, 具备, 类似项目, 业绩, 项目经理, 技术负责人, 不少于]
+  locate_in: [投标人须知, 资格审查, 资格后审]
+  description: 企业资质、关键人员、业绩要求及特殊情况处理
+- id: D2
+  name: 最高限价(限标价)
+  category: 价格
+  requirement_type: 实质性
+  find_hints: [最高限价, 限价, 投标报价, 超过, 控制价]
+  locate_in: [投标人须知, 报价要求, 公告]
+  description: 限价金额、是否公布、超限处理、含税、币种
+- id: D3
+  name: 工程信息/工期
+  category: 技术
+  requirement_type: 信息性
+  find_hints: [工程概况, 工期, 开工, 完工, 竣工, 质量目标, 建设地点]
+  locate_in: [项目概述, 工程量清单, 技术规格]
+  description: 工程概况、地点、规模、工期、质量目标
+- id: D4
+  name: 合同/付款
+  category: 商务
+  requirement_type: 信息性
+  find_hints: [付款, 预付款, 进度款, 结算, 质保金, 违约, 罚则, 合同价格]
+  locate_in: [合同条款, 专用条款]
+  description: 付款节点、预付、结算、质保金、违约责任
+- id: D5
+  name: 评选方式
+  category: 技术
+  requirement_type: 评分项
+  find_hints: [综合评估, 最低评标价, 评分, 权重, 价格分, 否决]
+  locate_in: [评标办法, 评分标准, 评分表]
+  description: 评审方法、评分标准及权重、否决条款
+- id: D6
+  name: 截止时间
+  category: 商务
+  requirement_type: 实质性
+  find_hints: [投标截止, 开标时间, 答疑截止, 补遗, 迟交]
+  locate_in: [投标人须知, 公告]
+  description: 投标截止、开标、答疑/补遗截止、迟交处理
+- id: D7
+  name: 其他特殊要求
+  category: 商务
+  requirement_type: 信息性
+  find_hints: [踏勘, 答疑会, 知识产权, 保密, 语言]
+  locate_in: [投标人须知, 附件]
+  description: 踏勘/答疑会、知识产权、保密等其余特殊要求
+- id: D8
+  name: 投标保证金
+  category: 商务
+  requirement_type: 实质性
+  find_hints: [投标保证金, 保函, 电汇, 保险, 递交, 退还]
+  locate_in: [投标人须知, 投标保证金]
+  description: 金额、形式、递交账户、退还条件(漏交废标)
+- id: D9
+  name: 投标有效期
+  category: 商务
+  requirement_type: 实质性
+  find_hints: [投标有效期, 有效期, 天]
+  locate_in: [投标人须知]
+  description: 投标有效期天数与起算点
+- id: D10
+  name: 文件编制/封装/签章/份数
+  category: 商务
+  requirement_type: 实质性
+  find_hints: [正本, 副本, 份数, 密封, 签字, 盖章, 电子标]
+  locate_in: [投标人须知, 投标文件格式]
+  description: 正副本份数、密封、签章、电子标要求(废标高发)
+- id: D11
+  name: 废标/否决条款汇总
+  category: 法律
+  requirement_type: 实质性
+  find_hints: [否决, 无效, 不予受理, 废标, 拒绝]
+  locate_in: [投标人须知, 评标办法, 资格审查]
+  description: 散落各处的否决/无效/废标条款集中(最防御性)

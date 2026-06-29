@@ -13,6 +13,6 @@ def test_parse_with_stub_engine(monkeypatch, tmp_path):
     doc.save(str(p)); doc.close()
     def fake_run(path):
         return [(1, "限价金额 100 万元")]
-    monkeypatch.setattr(pdf_scanned, "_run_paddle", fake_run, raising=False)
+    monkeypatch.setattr(pdf_scanned, "_run_paddle", fake_run)
     chunks = pdf_scanned.parse_scanned_pdf(str(p), "d1")
     assert chunks and "限价" in chunks[0].content and chunks[0].page_start == 1

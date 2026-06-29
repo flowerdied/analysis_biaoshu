@@ -297,3 +297,36 @@ Report = {"doc_id": str, "dimensions":[...], "missing_dimensions":[...],
 - 表格解析器与 OCR 引擎的选型需按真实样本做 POC 对比(PyMuPDF4LLM vs docling vs 云文档智能)。
 - 金标集的标注规范与标注人力需落实。
 - 多文档(招标文件 + 补遗 + 答疑文件)之间的冲突归并规则待细化。
+
+---
+
+## 13. Step 1 实现状态(2026-06-29 落地记录)
+
+本节记录 Step 1(标书分析主能力)实际建了什么、真实验证结果,以及相对原 spec 的差异。实现细节见 `docs/superpowers/plans/2026-06-26-bid-analysis-step1.md`。
+
+### 13.1 已建成(22 个 TDD 任务 + 增强,全量 `pytest -q` 113 passed)
+- **解析层**:PDF(PyMuPDF4LLM,带页码)/ Word(章节定位)/ Excel(表类型猜测)/ 扫描件检测 / chunker(表格检测 + 硬上限切分)。
+- **维度库中枢**:11 维 YAML 种子 + SQLite 审查通过项合并(`load_dimensions(extra=)`)。
+- **提取 map-reduce**:Tier1 确定性路由 → Tier2 逐 chunk 结构化提取(失败隔离) → 归并去重(值归一化、骨架化冲突检测)。
+- **Critic 审计**:确定性证据核验(NFKC + 子串)+ LLM 反向复查(限 routed chunk、失败隔离、复查结果再核验)。
+- **报告**:Jinja2 渲染(页码溯源)+ 中间产物落盘。
+- **反馈闭环**:`feedback` 子命令交互式逐条 y/n → 通过写关系库(下次 analyze 自动合并)/ 不通过写向量库。
+- **评测**:金标集指标(recall/precision/page-accuracy)。
+
+### 13.2 相对原 spec 的差异(实现中演进)
+1. **旧版格式支持**:`.doc` / `.xls` 不再被拒 —— `.doc` 经 **LibreOffice(soffice)转 .docx** 后复用解析器(带重试 + 每次新 profile);`.xls` 用 **xlrd** 原生解析。需本机装 LibreOffice(`BIDAGENT_SOFFICE` 可覆盖路径)。
+2. **持久化(中间产物落盘)**:`analyze` 默认把切分后 `chunks.json` + `report.json` + `report.md` 写到 `output/<时间戳_文档名>/`,供人工核验(原本只在内存)。
+3. **Provider 开关**:`BIDAGENT_PROVIDER=deepseek|glm` 切换端点与模型(默认 glm);接 DeepSeek 已验证。
+4. **提取 value 简洁化**:prompt 强制 value ≤60 字一句话提炼,不再照搬原文(避免冗长 + 假冲突)。
+5. **冲突检测骨架化**:只在"同事项(去数字骨架相同)数字矛盾"判冲突;不同侧面(付款=预付款/质保金/违约)视为互补,不再误判。
+
+### 13.3 真实验证(DeepSeek + 真实 .doc 标书)
+样本:`江西同益高分子产业园装修工程项目招标文件-2024-5-10.doc`。结果:**10/11 维度命中**,冲突 0,D2/D3/D4/D5/D6/D7/D9/D10/D11 均有真实原文溯源;D8(投标保证金)未命中(该标书仅以没收条款提及投标担保,判定为可接受)。报告与 chunks 已落盘可人工核验。
+
+### 13.4 已知限制(待后续)
+- **扫描件静默 0 结果**:扫描 PDF 不传 `--ocr` 时 0 chunk 且无提示(`is_scanned_pdf` 检测到但未提示);OCR 引擎(paddleocr)为可选、需另装。→ 已记为缺口,暂缓。
+- **Office 文档页码**:Word/Excel/经转换的 .doc 无原生页码,溯源显示"第 0 页 / 章节定位"(接受)。要真页码需用 PDF。
+- **跨页表格未合并**(spec 4.2 提及):PDF 按页产出 chunk,跨页表会成两块(下游归并部分补救)。
+- **冲突检测为骨架启发式**:能区分"数字矛盾 vs 不同侧面",但同义不同骨架的真冲突可能漏判(人工 evidence 兜底)。
+- **向量库(Chroma)写入需联网下载 embedding 模型**:离线环境下 `feedback --no-all` 路径受限(关系库路径不受影响)。
+

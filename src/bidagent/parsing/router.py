@@ -21,6 +21,13 @@ def parse_file(path: str, doc_id: str, *, enable_ocr: bool = False) -> list[Chun
             return parse_scanned_pdf(path, doc_id)
         return parse_digital_pdf(path, doc_id)
     if kind == "docx":
+        if Path(path).suffix.lower() == ".doc":
+            from bidagent.parsing.office_convert import convert_to
+            import tempfile
+            tmpdir = tempfile.mkdtemp(prefix="bidagent_doc_")
+            converted = convert_to(path, "docx", tmpdir)
+            from bidagent.parsing.docx_parser import parse_docx
+            return parse_docx(converted, doc_id)
         from bidagent.parsing.docx_parser import parse_docx
         return parse_docx(path, doc_id)
     if kind == "xlsx":

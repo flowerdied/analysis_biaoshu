@@ -31,7 +31,7 @@ def analyze(
             try:
                 progress_callback(stage, message, percent)
             except Exception:
-                pass  # 回调异常不中断分析
+                logger.debug("进度回调异常(已忽略)", exc_info=True)
 
     _progress("parsing", "正在解析文档...", 5)
 

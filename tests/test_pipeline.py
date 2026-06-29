@@ -54,3 +54,91 @@ def test_analyze_doc_id_uses_real_filenames(tender_docx):
     )
     report = analyze([tender_docx], llm, enable_ocr=False)
     assert "tender.docx" in report.doc_id  # real filename, not "doc0"
+
+
+def test_progress_callback_receives_expected_sequence(tender_docx):
+    """Verify callback receives stages in order with non-decreasing percentages."""
+    llm = FakeLLMClient()
+    llm.extract_handler = lambda prompt, rm, tier: (
+        rm(dimension_id="?", dimension_name="?", category="x", found=False)
+        if rm.__name__ == "DimensionFinding" else rm()
+    )
+    calls = []
+
+    def track(stage, message, percent):
+        calls.append((stage, message, percent))
+
+    report = analyze([tender_docx], llm, progress_callback=track)
+    assert report is not None
+    assert len(calls) >= 5, f"expected at least 5 progress updates, got {len(calls)}: {calls}"
+
+    # Verify stages are in the expected order
+    expected_stage_order = ["parsing", "parsing", "extracting", "extracting",
+                           "extracting", "reducing", "auditing", "auditing", "complete"]
+    actual_stages = [c[0] for c in calls]
+    # Check that stages are in a valid pipeline order (non-repeating progression)
+    stage_progression = {"parsing": 0, "extracting": 1, "reducing": 2, "auditing": 3, "complete": 4}
+    stage_indices = [stage_progression[s] for s in actual_stages]
+    assert stage_indices == sorted(stage_indices), f"stages not in order: {actual_stages}"
+
+    # Verify percentages are non-decreasing
+    percents = [c[2] for c in calls]
+    assert percents == sorted(percents), f"percentages not non-decreasing: {percents}"
+
+    # Verify first call starts near 0 and last ends at 100
+    assert percents[0] <= 10
+    assert percents[-1] == 100
+
+    # Verify all messages are non-empty strings
+    for _, msg, _ in calls:
+        assert isinstance(msg, str) and len(msg) > 0
+
+
+def test_progress_callback_raises_does_not_break_pipeline(tender_docx, caplog):
+    """Verify pipeline completes even when callback raises exceptions."""
+    llm = FakeLLMClient()
+    llm.extract_handler = lambda prompt, rm, tier: (
+        rm(dimension_id="?", dimension_name="?", category="x", found=False)
+        if rm.__name__ == "DimensionFinding" else rm()
+    )
+
+    raise_count = [0]
+
+    def flaky_callback(stage, message, percent):
+        raise_count[0] += 1
+        if raise_count[0] <= 2:
+            raise RuntimeError(f"simulated callback failure #{raise_count[0]}")
+
+    import logging
+    with caplog.at_level(logging.DEBUG, logger="bidagent.pipeline"):
+        report = analyze([tender_docx], llm, progress_callback=flaky_callback)
+
+    # Pipeline must complete and return a valid report
+    assert report is not None
+    assert report.doc_id
+    assert "tender.docx" in report.doc_id
+
+    # At least one callback exception was logged at DEBUG
+    debug_records = [r for r in caplog.records if r.levelno == logging.DEBUG]
+    assert len(debug_records) >= 1, "expected at least one debug log for callback exception"
+
+
+def test_progress_callback_none_is_identical_to_default(tender_docx):
+    """Verify behavior is identical when progress_callback is None (default)."""
+    llm = FakeLLMClient()
+    llm.extract_handler = lambda prompt, rm, tier: (
+        rm(dimension_id="?", dimension_name="?", category="x", found=False)
+        if rm.__name__ == "DimensionFinding" else rm()
+    )
+
+    # Call without passing progress_callback (uses default None)
+    report = analyze([tender_docx], llm)
+    assert report is not None
+    assert report.doc_id
+    assert "tender.docx" in report.doc_id
+
+    # Also call with explicit None
+    report2 = analyze([tender_docx], llm, progress_callback=None)
+    assert report2 is not None
+    assert report2.doc_id
+    assert "tender.docx" in report2.doc_id

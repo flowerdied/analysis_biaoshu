@@ -1,7 +1,17 @@
+"""Chunking utilities: table-shape detection and long-content splitting.
+
+NOTE on fidelity: split_chunks() may normalize whitespace in the content it
+emits (newlines can become \\n\\n, leading/trailing whitespace stripped). It does
+NOT drop any non-whitespace characters. Downstream verbatim-substring checks
+(e.g. the critic's evidence verification) must normalize whitespace before
+comparing — which they do. Quote-extraction and verification both read the same
+chunk.content, so they stay consistent.
+"""
 from bidagent.models import Chunk
 from bidagent.config import CHUNK_MAX_CHARS
 
 def looks_like_table(text: str) -> bool:
+    """Heuristic: detects MARKDOWN pipe tables (our parsers emit these). Space-aligned tables without '|' are NOT detected."""
     lines = [ln for ln in text.strip().splitlines() if ln.strip()]
     if len(lines) < 2:
         return False
@@ -10,7 +20,7 @@ def looks_like_table(text: str) -> bool:
 
 def split_chunks(chunks: list[Chunk], max_chars: int = CHUNK_MAX_CHARS) -> list[Chunk]:
     """Split over-long chunks so each output content <= max_chars (hard cap).
-    Page/section metadata preserved on every derived chunk."""
+    Page/section metadata preserved on every derived chunk. Assumes single-pass chunking (the pipeline calls it once); do not re-split already-split chunks."""
     out: list[Chunk] = []
     for ch in chunks:
         if len(ch.content) <= max_chars:

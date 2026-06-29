@@ -1,5 +1,9 @@
+import logging
+
 from bidagent.models import Chunk, DimensionSpec, DimensionFinding
 from bidagent.llm.client import LLMClient
+
+logger = logging.getLogger(__name__)
 
 def build_prompt(dim: DimensionSpec, chunk: Chunk) -> str:
     return (
@@ -27,12 +31,23 @@ def extract_from_chunks(
         dim = dims_by_id[dim_id]
         for cid in chunk_ids:
             chunk = chunks_by_id[cid]
-            f = llm.extract(build_prompt(dim, chunk), DimensionFinding, tier="tier2")
+            try:
+                f = llm.extract(build_prompt(dim, chunk), DimensionFinding, tier="tier2")
+            except Exception as e:  # isolate one bad chunk — don't abort the whole map
+                logger.warning("tier2 extract failed dim=%s chunk=%s: %s", dim.id, chunk.id, e)
+                findings.append(DimensionFinding(
+                    dimension_id=dim.id,
+                    dimension_name=dim.name,
+                    category=dim.category,
+                    found=False,
+                    confidence=0.0,
+                    requirement_type=dim.requirement_type,
+                ))
+                continue
             f.dimension_id = dim.id
             f.dimension_name = dim.name
             f.category = dim.category
-            if dim.requirement_type and not f.requirement_type:
-                f.requirement_type = dim.requirement_type
+            f.requirement_type = dim.requirement_type  # dimension-level attribute; overwrite LLM's
             for _e in f.evidence:  # 回填溯源元数据,保证页码/chunk_id 可靠
                 if not _e.chunk_id:
                     _e.chunk_id = chunk.id

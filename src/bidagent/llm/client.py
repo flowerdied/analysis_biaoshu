@@ -23,7 +23,10 @@ class FakeLLMClient:
         self.extract_calls.append((prompt, response_model, tier))
         if self.extract_handler:
             return self.extract_handler(prompt, response_model, tier)  # type: ignore[return-value]
-        return response_model.model_construct()  # type: ignore[return-value]
+        raise RuntimeError(
+            "FakeLLMClient.extract called without extract_handler set; "
+            "assign client.extract_handler = <callable> before this call"
+        )
 
 class OpenAICompatibleClient:
     """生产用:OpenAI 兼容接口(默认对接 GLM)。"""

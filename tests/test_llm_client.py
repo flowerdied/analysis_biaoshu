@@ -18,3 +18,10 @@ def test_fake_records_calls():
     client.complete_handler = lambda p, t: "x"
     client.complete("p", tier="tier1")
     assert client.complete_calls == [("p", "tier1")]
+
+def test_fake_extract_raises_without_handler():
+    import pytest
+    from bidagent.models import DimensionFinding
+    client = FakeLLMClient()
+    with pytest.raises(RuntimeError, match="extract_handler"):
+        client.extract("p", DimensionFinding, tier="tier3")

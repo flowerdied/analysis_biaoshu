@@ -10,7 +10,7 @@
   name: 最高限价(限标价)
   category: 价格
   requirement_type: 实质性
-  find_hints: [最高限价, 限价, 投标报价, 超过, 控制价]
+  find_hints: [最高限价, 最高投标限价, 招标控制价, 控制价, 限价, 投标报价, 超过]
   locate_in: [投标人须知, 报价要求, 公告]
   description: 限价金额、是否公布、超限处理、含税、币种
 - id: D3

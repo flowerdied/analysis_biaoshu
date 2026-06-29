@@ -27,3 +27,37 @@ def test_parse_docx_rejects_legacy_doc(tmp_path):
     p.write_bytes(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1")  # OLE2 magic bytes
     with pytest.raises(ValueError, match="legacy .doc"):
         parse_docx(str(p), "doc1")
+
+@pytest.fixture
+def docx_with_table(tmp_path):
+    p = tmp_path / "tbl.docx"
+    doc = Document()
+    doc.add_heading("评分标准", level=1)
+    t = doc.add_table(rows=2, cols=2)
+    t.cell(0, 0).text = "评分项"; t.cell(0, 1).text = "权重"
+    t.cell(1, 0).text = "技术";   t.cell(1, 1).text = "40"
+    doc.save(str(p))
+    return str(p)
+
+def test_parse_docx_table_becomes_table_chunk(docx_with_table):
+    chunks = parse_docx(docx_with_table, "docT")
+    table_chunks = [c for c in chunks if c.chunk_type == "table"]
+    assert len(table_chunks) == 1
+    tc = table_chunks[0]
+    assert "评分项" in tc.content and "40" in tc.content
+    assert tc.page_start == 0  # docx, no native page
+
+def test_parse_docx_multi_level_heading_reset(tmp_path):
+    p = tmp_path / "ml.docx"
+    doc = Document()
+    doc.add_heading("第一章", level=1); doc.add_paragraph("内容一")
+    doc.add_heading("第一节", level=2); doc.add_paragraph("内容二")
+    doc.add_heading("第二章", level=1); doc.add_paragraph("内容三")
+    doc.save(str(p))
+    chunks = parse_docx(str(p), "docM")
+    by_content = {c.content: c.section_path for c in chunks}
+    # "内容二" sits under 第一章 / 第一节
+    assert by_content.get("内容一") == "第一章"
+    assert by_content.get("内容二") == "第一章 / 第一节"
+    # H1 after H2 resets cleanly — "内容三" is under 第二章 alone, NOT nested under 第一章/第一节
+    assert by_content.get("内容三") == "第二章"

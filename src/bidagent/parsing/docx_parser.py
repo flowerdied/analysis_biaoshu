@@ -12,7 +12,6 @@ from pathlib import Path
 from docx import Document
 
 from bidagent.models import Chunk
-from bidagent.parsing.chunker import looks_like_table
 
 
 def parse_docx(path: str, doc_id: str) -> list[Chunk]:
@@ -46,7 +45,7 @@ def parse_docx(path: str, doc_id: str) -> list[Chunk]:
             page_start=0, page_end=0,  # docx has no native page numbers
             section_path=" / ".join(section_stack),
             content=content,
-            chunk_type="table" if looks_like_table(content) else "text",
+            chunk_type="text",
         ))
 
     for para in doc.paragraphs:
@@ -56,6 +55,9 @@ def parse_docx(path: str, doc_id: str) -> list[Chunk]:
         style = (para.style.name or "").lower()
         if "heading" in style or style.startswith("title"):
             flush()
+            # TODO(i18n): digit extraction mis-levels renamed/localized heading styles with no
+            # digit (defaults to level 1). Stock "标题 N"/"Heading N" styles work. Consider
+            # reading the paragraph's XML outline level as a fallback.
             level = int("".join(filter(str.isdigit, para.style.name)) or "1")
             section_stack = section_stack[:level - 1] + [text]
         else:
@@ -63,6 +65,10 @@ def parse_docx(path: str, doc_id: str) -> list[Chunk]:
     flush()
 
     # Each table as its own chunk
+    # TODO(fidelity): tables are stamped with the FINAL heading's section_path, not the
+    # heading they actually sit under. Fix later by interleaving paragraphs+tables via a
+    # single pass over doc.element.body in document order. (Router has content/table_type
+    # fallback signals, so impact is limited for now.)
     for table in doc.tables:
         rows = [" | ".join(c.text.strip() for c in row.cells) for row in table.rows]
         md = "\n".join(rows)

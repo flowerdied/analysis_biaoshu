@@ -1,0 +1,80 @@
+"""Word (.docx) parser.
+
+Word has no stable native page numbers (pagination is renderer-dependent), so
+section_path (heading path) is used as the primary locator and page_start/
+page_end are set to 0 ("unknown page").
+
+python-docx can ONLY read OOXML .docx, NOT legacy binary .doc. Legacy .doc is
+rejected up-front with a clear error so callers don't hit an opaque failure
+inside Document().
+"""
+from pathlib import Path
+from docx import Document
+
+from bidagent.models import Chunk
+from bidagent.parsing.chunker import looks_like_table
+
+
+def parse_docx(path: str, doc_id: str) -> list[Chunk]:
+    # Legacy .doc guard: must run BEFORE Document(path), which raises an opaque
+    # error on OLE2 binary files. The router maps both .doc and .docx to this
+    # function, so we need to reject .doc explicitly here.
+    if Path(path).suffix.lower() == ".doc":
+        raise ValueError(
+            "legacy .doc not supported (python-docx reads only .docx); "
+            "convert to .docx first (e.g. LibreOffice: soffice --convert-to docx)"
+        )
+
+    doc = Document(path)
+    chunks: list[Chunk] = []
+    section_stack: list[str] = []
+    buf: list[str] = []
+    seq = 0
+
+    def flush():
+        nonlocal seq
+        if not buf:
+            return
+        content = "\n".join(buf).strip()
+        buf.clear()
+        if not content:
+            return
+        seq += 1
+        chunks.append(Chunk(
+            id=f"{doc_id}-{seq}",
+            doc_id=doc_id,
+            page_start=0, page_end=0,  # docx has no native page numbers
+            section_path=" / ".join(section_stack),
+            content=content,
+            chunk_type="table" if looks_like_table(content) else "text",
+        ))
+
+    for para in doc.paragraphs:
+        text = para.text.strip()
+        if not text:
+            continue
+        style = (para.style.name or "").lower()
+        if "heading" in style or style.startswith("title"):
+            flush()
+            level = int("".join(filter(str.isdigit, para.style.name)) or "1")
+            section_stack = section_stack[:level - 1] + [text]
+        else:
+            buf.append(text)
+    flush()
+
+    # Each table as its own chunk
+    for table in doc.tables:
+        rows = [" | ".join(c.text.strip() for c in row.cells) for row in table.rows]
+        md = "\n".join(rows)
+        if not md.strip():
+            continue
+        seq += 1
+        chunks.append(Chunk(
+            id=f"{doc_id}-tbl{seq}",
+            doc_id=doc_id,
+            page_start=0, page_end=0,
+            section_path=" / ".join(section_stack),
+            content=md,
+            chunk_type="table",
+        ))
+    return chunks

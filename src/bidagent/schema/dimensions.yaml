@@ -59,7 +59,7 @@
   name: 投标有效期
   category: 商务
   requirement_type: 实质性
-  find_hints: [投标有效期, 有效期, 天]
+  find_hints: [投标有效期, 有效期]
   locate_in: [投标人须知]
   description: 投标有效期天数与起算点
 - id: D10

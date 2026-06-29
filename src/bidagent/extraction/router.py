@@ -3,6 +3,10 @@ from bidagent.models import Chunk, DimensionSpec
 def route_chunks_to_dimensions(
     chunks: list[Chunk], dimensions: list[DimensionSpec]
 ) -> dict[str, list[str]]:
+    # Tier1 is recall-biased: a chunk may route to many dimensions (over-routing is OK —
+    # the extractor/critic filter later). Chunks matching NO dimension are intentionally
+    # dropped (not extracted). Avoid single-char/stopword find_hints (e.g. '天') in the
+    # dimension library — they route the whole document.
     routing: dict[str, list[str]] = {d.id: [] for d in dimensions}
     for d in dimensions:
         for ch in chunks:

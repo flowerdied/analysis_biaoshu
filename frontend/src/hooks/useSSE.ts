@@ -10,7 +10,7 @@ interface SSEState {
   error: string | null;
 }
 
-export function useSSE(taskId: string | null) {
+export function useSSE(taskId: string | null, ssePath?: string) {
   const [state, setState] = useState<SSEState>({
     stage: '', message: '准备中...', percent: 0, isComplete: false, error: null,
   });
@@ -18,7 +18,8 @@ export function useSSE(taskId: string | null) {
 
   const connect = useCallback(() => {
     if (!taskId) return;
-    const es = new EventSource(`/api/analysis/${taskId}/sse`);
+    const endpoint = ssePath ?? `/api/analysis/${taskId}/sse`;
+    const es = new EventSource(endpoint);
     eventSourceRef.current = es;
 
     es.addEventListener('progress', (e) => {
@@ -35,7 +36,7 @@ export function useSSE(taskId: string | null) {
       setState(s => ({ ...s, error: msg }));
       es.close();
     });
-  }, [taskId]);
+  }, [taskId, ssePath]);
 
   useEffect(() => { connect(); return () => { eventSourceRef.current?.close(); }; }, [connect]);
 

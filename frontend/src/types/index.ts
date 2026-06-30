@@ -143,3 +143,49 @@ export interface DimensionUpdate {
   locate_in?: string[];
   description?: string;
 }
+
+// ---- Self-Audit (Step 3) ----
+
+export interface AuditMatch {
+  requirement_id: string;
+  requirement_text: string;
+  requirement_type: '实质性' | '评分项' | '信息性';
+  matched: boolean;
+  level: '满足' | '部分满足' | '不满足' | '不确定';
+  gap: string;
+  score: number;
+  risk_flag: '废标风险' | '失分风险' | '正常';
+}
+
+export interface SelfAuditReport {
+  tender_doc_id: string;
+  enterprise_doc_ids: string[];
+  capabilities: Array<{type: string; name: string; detail: string; source_file: string}>;
+  matches: AuditMatch[];
+  fatal_count: number;
+  partial_count: number;
+  satisfied_count: number;
+  total_score: number;
+  max_score: number;
+  qa_advice: string;
+}
+
+export interface SelfAuditTaskInfo {
+  task_id: string;
+  status: 'queued' | 'running' | 'completed' | 'failed';
+  tender_name: string;
+  enterprise_names: string[];
+  capability_count: number;
+  fatal_count: number;
+  satisfied_count: number;
+  total_score: number;
+  max_score: number;
+  audit_report?: SelfAuditReport;
+  error?: string;
+}
+
+export interface SelfAuditSSEProgressEvent {
+  stage: 'parsing' | 'extracting' | 'auditing' | 'complete';
+  message: string;
+  percent: number;
+}

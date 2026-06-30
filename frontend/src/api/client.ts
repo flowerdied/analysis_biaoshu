@@ -68,3 +68,17 @@ export async function updateDimension(id: string, body: import('@/types').Dimens
 export async function deleteDimension(id: string): Promise<{ ok: boolean }> {
   return request(`/dimensions/${id}`, { method: 'DELETE' });
 }
+
+// ---- Self-Audit (Step 3) ----
+
+export async function createSelfAudit(files: File[]): Promise<import('@/types').SelfAuditTaskInfo> {
+  const form = new FormData();
+  for (const f of files) form.append('files', f);
+  const res = await fetch(`${BASE}/self-audit`, { method: 'POST', body: form });
+  if (!res.ok) throw new Error('Upload failed');
+  return res.json();
+}
+
+export async function getSelfAudit(taskId: string): Promise<import('@/types').SelfAuditTaskInfo> {
+  return request(`/self-audit/${taskId}`);
+}

@@ -1,0 +1,273 @@
+# 建筑行业招投标法规种子库(30条)
+# 格式: id, law(法律/法规名称), article(条款), trigger(触发条件), implied_requirement(隐含要求),
+#       suggestion(建议), requirement_type, grade
+
+- id: R1
+  law: 中华人民共和国招标投标法
+  article: 第三条
+  trigger: {dimension_id: D1, keywords: [施工, 工程, 设备, 勘察, 设计, 监理], condition: any}
+  implied_requirement: 符合必须招标的工程项目范围和规模标准(施工≥400万、货物≥200万、服务≥100万)，必须依法招标
+  suggestion: 核实项目是否达到依法必须招标的规模标准，确保招标程序合规
+  requirement_type: 实质性
+  grade: 法律强制
+
+- id: R2
+  law: 中华人民共和国招标投标法
+  article: 第二十六条
+  trigger: {dimension_id: D1, keywords: [资质, 资格, 联合体], condition: any}
+  implied_requirement: 投标人应当具备承担招标项目的能力；国家规定需具备相应资格条件的，投标人应当具备
+  suggestion: 逐条核对招标文件资质要求，确保满足最低等级及以上
+  requirement_type: 实质性
+  grade: 法律强制
+
+- id: R3
+  law: 中华人民共和国招标投标法
+  article: 第三十一条
+  trigger: {dimension_id: D1, keywords: [联合体], condition: any}
+  implied_requirement: 联合体各方均应具备相应资格条件；同一专业单位组成联合体按资质等级较低的单位确定资质等级；联合体各方应签订共同投标协议
+  suggestion: 确认联合体协议已签署、各方资质均满足要求
+  requirement_type: 实质性
+  grade: 法律强制
+
+- id: R4
+  law: 中华人民共和国招标投标法
+  article: 第三十三条
+  trigger: {dimension_id: D2, keywords: [限价, 报价, 投标价], condition: any}
+  implied_requirement: 投标人不得以低于成本的报价竞标，也不得以他人名义投标或者以其他方式弄虚作假
+  suggestion: 核算成本，确保报价不低于企业个别成本
+  requirement_type: 实质性
+  grade: 法律强制
+
+- id: R5
+  law: 中华人民共和国招标投标法
+  article: 第四十六条
+  trigger: {dimension_id: D6, keywords: [中标, 通知书, 合同], condition: any}
+  implied_requirement: 招标人和中标人应当自中标通知书发出之日起三十日内订立书面合同
+  suggestion: 中标后30日内完成合同签订，避免超期导致中标无效
+  requirement_type: 实质性
+  grade: 法律强制
+
+- id: R6
+  law: 中华人民共和国招标投标法实施条例
+  article: 第二十六条
+  trigger: {dimension_id: D8, keywords: [保证金, 投标保证金, 保函], condition: any}
+  implied_requirement: 投标保证金不得超过招标项目估算价的2%；投标保证金有效期应当与投标有效期一致
+  suggestion: 核实保证金金额和有效期是否符合规定，避免设置过高或期限不匹配
+  requirement_type: 实质性
+  grade: 行政法规
+
+- id: R7
+  law: 中华人民共和国招标投标法实施条例
+  article: 第三十二条
+  trigger: {dimension_id: D1, keywords: [资质, 业绩, 条件, 限制], condition: any}
+  implied_requirement: 招标人不得以不合理的条件限制或者排斥潜在投标人，不得对潜在投标人实行歧视待遇
+  suggestion: 审查资质条件是否有排他性条款(如指定品牌、特定区域业绩等)
+  requirement_type: 实质性
+  grade: 行政法规
+
+- id: R8
+  law: 中华人民共和国招标投标法实施条例
+  article: 第三十四条
+  trigger: {dimension_id: D1, keywords: [关联, 控股, 管理关系], condition: any}
+  implied_requirement: 与招标人存在利害关系可能影响招标公正性的法人不得参加投标；单位负责人为同一人或存在控股、管理关系的不同单位不得参加同一标段投标
+  suggestion: 排查是否存在关联企业同时投标的情形
+  requirement_type: 实质性
+  grade: 行政法规
+
+- id: R9
+  law: 中华人民共和国招标投标法实施条例
+  article: 第四十四条
+  trigger: {keywords: [投标人, 开标, 不足], condition: any}
+  implied_requirement: 投标人少于3个的，不得开标；招标人应当重新招标
+  suggestion: 关注投标人数，不足3家时依法重新招标
+  requirement_type: 实质性
+  grade: 行政法规
+
+- id: R10
+  law: 中华人民共和国招标投标法实施条例
+  article: 第五十一条
+  trigger: {dimension_id: D11, keywords: [否决, 废标, 无效], condition: any}
+  implied_requirement: 有下列情形之一的，评标委员会应当否决其投标：投标文件未经投标单位盖章和单位负责人签字；联合体未提交共同投标协议；投标人不符合国家或招标文件规定的资格条件等
+  suggestion: 逐条核对否决条款，确保投标文件合规
+  requirement_type: 实质性
+  grade: 行政法规
+
+- id: R11
+  law: 中华人民共和国招标投标法实施条例
+  article: 第五十四条
+  trigger: {dimension_id: D6, keywords: [公示, 评标, 中标候选人], condition: any}
+  implied_requirement: 依法必须招标的项目，招标人应当自收到评标报告之日起3日内公示中标候选人，公示期不得少于3日；对评标结果有异议的应在公示期内提出
+  suggestion: 关注公示时间节点，及时在公示期内提出异议
+  requirement_type: 信息性
+  grade: 行政法规
+
+- id: R12
+  law: 中华人民共和国招标投标法实施条例
+  article: 第五十五条
+  trigger: {keywords: [排名, 放弃, 中标], condition: any}
+  implied_requirement: 国有资金占控股或主导地位的项目，招标人应确定排名第一的中标候选人为中标人；排名第一的放弃中标或不符合中标条件的，招标人可按候选人名单依次确定或重新招标
+  suggestion: 了解候选人递补规则，提前准备应变方案
+  requirement_type: 信息性
+  grade: 行政法规
+
+- id: R13
+  law: 中华人民共和国建筑法
+  article: 第七条
+  trigger: {dimension_id: D3, keywords: [开工, 施工, 工程], condition: any}
+  implied_requirement: 建筑工程开工前，建设单位应当依法申请领取施工许可证(国务院规定权限内的小型工程除外)
+  suggestion: 确认施工许可证已取得或由谁负责办理
+  requirement_type: 实质性
+  grade: 法律强制
+
+- id: R14
+  law: 中华人民共和国建筑法
+  article: 第八条
+  trigger: {dimension_id: D1, keywords: [开工, 施工许可证], condition: any}
+  implied_requirement: 申请施工许可证应满足：已办理用地批准手续、取得规划许可证、拆迁进度符合施工要求、已确定施工企业、有施工图及技术资料、有保证质量和安全的具体措施等
+  suggestion: 逐条准备施工许可证申请材料
+  requirement_type: 实质性
+  grade: 法律强制
+
+- id: R15
+  law: 中华人民共和国建筑法
+  article: 第十二条
+  trigger: {dimension_id: D1, keywords: [资质, 等级, 企业], condition: any}
+  implied_requirement: 从事建筑活动的建筑施工企业、勘察单位、设计单位和工程监理单位，应按其资质等级许可的范围承揽工程
+  suggestion: 核实自身资质等级是否覆盖招标项目要求
+  requirement_type: 实质性
+  grade: 法律强制
+
+- id: R16
+  law: 中华人民共和国建筑法
+  article: 第二十六条
+  trigger: {dimension_id: D1, keywords: [资质, 等级, 超越], condition: any}
+  implied_requirement: 禁止建筑施工企业超越本企业资质等级许可的业务范围承揽工程
+  suggestion: 如资质不足，考虑联合体投标或提升资质等级
+  requirement_type: 实质性
+  grade: 法律强制
+
+- id: R17
+  law: 中华人民共和国建筑法
+  article: 第二十九条
+  trigger: {dimension_id: D1, keywords: [分包, 转包, 施工], condition: any}
+  implied_requirement: 禁止承包单位将其承包的全部建筑工程转包给他人；禁止将工程分包给不具备相应资质条件的单位；分包须经建设单位认可且主体结构不得分包
+  suggestion: 审查分包计划，确认分包单位资质，取得建设单位书面认可
+  requirement_type: 实质性
+  grade: 法律强制
+
+- id: R18
+  law: 建设工程质量管理条例
+  article: 第二十六条
+  trigger: {dimension_id: D1, keywords: [施工, 承包, 资质], condition: any}
+  implied_requirement: 施工单位应当依法取得相应等级的资质证书，并在其资质等级许可的范围内承揽工程；禁止超越资质等级或以他人名义承揽工程
+  suggestion: 整理资质证书复印件(加盖公章)，确保在有效期内且等级满足要求
+  requirement_type: 实质性
+  grade: 行政法规
+
+- id: R19
+  law: 建设工程质量管理条例
+  article: 第三十九条
+  trigger: {dimension_id: D3, keywords: [保修, 质量, 缺陷], condition: any}
+  implied_requirement: 建设工程实行质量保修制度，承包单位在向建设单位提交竣工验收报告时应出具质量保修书，明确保修范围、保修期限和保修责任
+  suggestion: 准备质量保修书模板，明确保修范围/期限/责任
+  requirement_type: 信息性
+  grade: 行政法规
+
+- id: R20
+  law: 建设工程质量管理条例
+  article: 第四十条
+  trigger: {dimension_id: D4, keywords: [保修, 保修期, 质量], condition: any}
+  implied_requirement: 建设工程最低保修期限：基础设施工程/房屋建筑地基基础和主体结构工程为设计文件规定的合理使用年限；屋面防水/有防水要求的卫生间/房间和外墙面的防渗漏为5年；供热供冷系统为2个采暖期/供冷期；电气管线/给排水管道/设备安装和装修工程为2年
+  suggestion: 对照合同保修条款，确保不低于法定最低保修期
+  requirement_type: 实质性
+  grade: 行政法规
+
+- id: R21
+  law: 建设工程安全生产管理条例
+  article: 第二十条
+  trigger: {dimension_id: D1, keywords: [安全, 施工, 许可证], condition: any}
+  implied_requirement: 施工单位从事建设工程的新建、扩建、改建和拆除等活动，应当具备国家规定的注册资本、专业技术人员、技术装备和安全生产等条件，依法取得安全生产许可证
+  suggestion: 检查安全生产许可证是否在有效期内
+  requirement_type: 实质性
+  grade: 行政法规
+
+- id: R22
+  law: 建设工程安全生产管理条例
+  article: 第二十三条
+  trigger: {dimension_id: D1, keywords: [安全, 管理人员, 专职], condition: any}
+  implied_requirement: 施工单位应当设立安全生产管理机构，配备专职安全生产管理人员；专职安全生产管理人员负责对安全生产进行现场监督检查
+  suggestion: 拟定派遣到本项目的安全生产管理人员名单及资质证明
+  requirement_type: 实质性
+  grade: 行政法规
+
+- id: R23
+  law: 建筑业企业资质管理规定
+  article: 第三条
+  trigger: {dimension_id: D1, keywords: [资质, 承包, 等级], condition: any}
+  implied_requirement: 建筑业企业资质分为施工总承包、专业承包和劳务分包三个序列；各序列按工程性质和技术特点划分为若干资质类别和等级
+  suggestion: 确认自身在对应序列/类别的资质等级是否满足招标文件要求
+  requirement_type: 实质性
+  grade: 行政法规
+
+- id: R24
+  law: 必须招标的工程项目规定
+  article: 第二条
+  trigger: {keywords: [招标, 采购, 工程], condition: any}
+  implied_requirement: 全部或部分使用国有资金投资或国家融资的项目，施工单项合同估算价≥400万元、重要设备材料等货物采购≥200万元、勘察设计监理等服务采购≥100万元的，必须招标
+  suggestion: 核实项目资金来源和规模，确认是否属于依法必须招标范围
+  requirement_type: 信息性
+  grade: 行政法规
+
+- id: R25
+  law: 必须招标的工程项目规定
+  article: 第五条
+  trigger: {keywords: [国有, 政府, 财政, 资金], condition: any}
+  implied_requirement: 使用国有资金投资或国家融资的项目，国有资金占控股或主导地位的，适用必须招标规定
+  suggestion: 确认国有资金占比，判断是否适用强制招标
+  requirement_type: 信息性
+  grade: 行政法规
+
+- id: R26
+  law: 评标委员会和评标方法暂行规定
+  article: 第七条
+  trigger: {dimension_id: D5, keywords: [评标, 委员会, 评审], condition: any}
+  implied_requirement: 评标委员会由招标人代表和有关技术、经济等方面的专家组成，成员人数为5人以上单数
+  suggestion: 确认评委会组成符合人数要求
+  requirement_type: 信息性
+  grade: 行政法规
+
+- id: R27
+  law: 评标委员会和评标方法暂行规定
+  article: 第十二条
+  trigger: {dimension_id: D5, keywords: [评标, 专家, 委员会], condition: any}
+  implied_requirement: 评标委员会中技术、经济等方面的专家不得少于成员总数的三分之二
+  suggestion: 确认专家比例合规
+  requirement_type: 信息性
+  grade: 行政法规
+
+- id: R28
+  law: 保障农民工工资支付条例
+  article: 第二十四条
+  trigger: {dimension_id: D4, keywords: [农民工, 工资, 付款, 保证金], condition: any}
+  implied_requirement: 施工总承包单位应当按照有关规定存储工资保证金，专项用于支付为所承包工程提供劳动的农民工被拖欠的工资
+  suggestion: 按规定存储工资保证金，准备相关证明文件
+  requirement_type: 实质性
+  grade: 行政法规
+
+- id: R29
+  law: 保障农民工工资支付条例
+  article: 第二十六条
+  trigger: {dimension_id: D4, keywords: [农民工, 工资, 账户, 专用], condition: any}
+  implied_requirement: 施工总承包单位应当按照有关规定开设农民工工资专用账户，专项用于支付该工程建设项目农民工工资
+  suggestion: 开设农民工工资专用账户，提供开户证明
+  requirement_type: 实质性
+  grade: 行政法规
+
+- id: R30
+  law: 中华人民共和国招标投标法
+  article: 第四十三条
+  trigger: {dimension_id: D5, keywords: [谈判, 协商, 确定中标人前], condition: any}
+  implied_requirement: 在确定中标人前，招标人不得与投标人就投标价格、投标方案等实质性内容进行谈判
+  suggestion: 注意开标后至中标通知书发出前不得就价格/方案与招标方私下沟通
+  requirement_type: 实质性
+  grade: 法律强制

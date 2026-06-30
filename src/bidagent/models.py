@@ -63,3 +63,20 @@ class CandidatePattern(BaseModel):
 
 class PatternList(BaseModel):
     patterns: list[CandidatePattern] = Field(default_factory=list)
+
+
+class RegulationTrigger(BaseModel):
+    dimension_id: str | None = None           # None=不限维度,有值=仅该维度触发
+    keywords: list[str] = Field(default_factory=list)
+    condition: Literal["any", "all"] = "any"  # any=命中任一keyword即触发; all=全部命中才触发
+
+
+class RegulationRule(BaseModel):
+    id: str                                   # R1, R2, ...
+    law: str                                  # 法律/法规名称
+    article: str                              # 条款号
+    trigger: RegulationTrigger = Field(default_factory=RegulationTrigger)
+    implied_requirement: str                  # 隐含的应标要求
+    suggestion: str = ""                      # 建议应对措施
+    requirement_type: Literal["实质性", "评分项", "信息性"] = "实质性"
+    grade: Literal["法律强制", "行政法规", "行业惯例", "风险提示"] = "法律强制"

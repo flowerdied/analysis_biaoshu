@@ -39,6 +39,7 @@ class Report(BaseModel):
     missing_dimensions: list[str]
     conflicts: list[Conflict]
     summary: str = ""
+    hidden_dimensions: list[DimensionFinding] = Field(default_factory=list)
 
 class Feedback(BaseModel):
     doc_id: str

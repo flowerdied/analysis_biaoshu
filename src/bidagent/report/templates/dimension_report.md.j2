@@ -25,3 +25,15 @@
 {% for c in report.conflicts %}- ⚠️ {{ c.dimension_id }}: {{ c.description }}(页 {{ c.pages | join(", ") }})
 {% else %}- (无)
 {% endfor %}
+
+## 四、隐藏应标要求（法规 + 经验推断）
+{% for h in report.hidden_dimensions %}
+### {{ h.dimension_id }} · {{ h.dimension_name }}
+- **类别**: {{ h.category }} | **要求类型**: {{ h.requirement_type }} | **风险**: {{ h.risk_flag }} | **置信度**: {{ "%.0f"|format(h.confidence * 100) }}%
+- **内容**: {{ h.value }}
+{% if h.suggestion %}- **建议**: {{ h.suggestion }}{% endif %}
+{% for e in h.evidence %}
+  - 📎 依据: `{{ e.verbatim_quote }}`
+{% endfor %}
+{% else %}- (无)
+{% endfor %}

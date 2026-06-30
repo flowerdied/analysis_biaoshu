@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import ProgressPanel from '@/components/analysis/ProgressPanel';
 import ReportSummary from '@/components/analysis/ReportSummary';
 import HitDimensionCard from '@/components/analysis/HitDimensionCard';
+import HiddenRequirementCard from '@/components/analysis/HiddenRequirementCard';
 import WrongDimensionCard from '@/components/feedback/WrongDimensionCard';
 import MissedDimensionForm from '@/components/feedback/MissedDimensionForm';
 import { submitFeedback, approvePatterns } from '@/api/client';
@@ -114,6 +115,20 @@ export default function AnalysisDetail() {
           ))}
         </div>
       </div>
+
+      {/* ⚖️ Hidden requirements */}
+      {task.report?.hidden_dimensions && task.report.hidden_dimensions.length > 0 && (
+        <div className="mt-6">
+          <h3 className="font-semibold text-sm text-gray-700 mb-3">
+            ⚖️ 隐藏应标要求 <span className="text-gray-400 font-normal ml-1">（共 {task.report.hidden_dimensions.length} 项）</span>
+          </h3>
+          <div className="space-y-3">
+            {task.report.hidden_dimensions.map(item => (
+              <HiddenRequirementCard key={item.dimension_id} item={item} />
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ❌ Wrong dimensions */}
       {wrongDims.length > 0 && (

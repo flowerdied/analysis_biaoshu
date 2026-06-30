@@ -17,6 +17,20 @@ export interface DimensionFinding {
   risk_flag: '废标风险' | '失分风险' | '正常';
 }
 
+export interface HiddenRequirement {
+  dimension_id: string;
+  dimension_name: string;
+  category: string;
+  found: boolean;
+  value: string;
+  suggestion?: string;
+  requirement_type: '实质性' | '评分项' | '信息性';
+  evidence: Evidence[];
+  confidence: number;
+  hidden: boolean;
+  risk_flag: '废标风险' | '失分风险' | '正常';
+}
+
 export interface Conflict {
   dimension_id: string;
   description: string;
@@ -28,6 +42,7 @@ export interface Report {
   dimensions: DimensionFinding[];
   missing_dimensions: string[];
   conflicts: Conflict[];
+  hidden_dimensions: HiddenRequirement[];
   summary: string;
 }
 

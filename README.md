@@ -1,14 +1,18 @@
-# 标书分析智能体(bidagent)
+# 标书分析智能体 (bidagent)
 
-输入招标文件 → 表格感知解析 → 维度路由 → 大模型结构化提取 → 归并 + Critic 审计 → **带页码溯源的要点维度报告**;并支持用户反馈→人工审查→入库的自进化闭环。
+输入招标文件 → 表格感知解析 → 维度路由 → 大模型结构化提取 → 归并 + Critic 审计 → **带页码溯源的要点维度报告**；支持用户反馈→人工审查→入库的自进化闭环。
 
-> Step 1(标书分析主能力)已落地并经真实标书 + DeepSeek 验证。Step 2(隐藏应标要求)/ Step 3(资质审查)待开发。设计见 [`docs/superpowers/specs/`](docs/superpowers/specs/)。
+提供 **CLI 命令行** 和 **Web 界面** 两种使用方式。Web 前端支持拖拽上传、实时进度、逐维度标注错误/补充遗漏、反馈训练。
+
+> Step 1（标书分析主能力）已落地并经真实标书 + DeepSeek 验证。Step 2（隐藏应标要求）/ Step 3（资质审查）待开发。设计见 [`docs/superpowers/specs/`](docs/superpowers/specs/)，前端设计见 [`2026-06-29-bid-analysis-frontend-design.md`](docs/superpowers/specs/2026-06-29-bid-analysis-frontend-design.md)。
 
 ## 快速开始
 
 ### 1. 安装
 ```bash
 pip install -e ".[dev]"          # 含 dev 测试依赖
+# Web 后端额外依赖
+pip install fastapi uvicorn python-multipart sse-starlette
 # 可选:扫描件 OCR(重量级,按需)
 pip install -e ".[ocr]"
 ```
@@ -25,7 +29,29 @@ export BIDAGENT_API_KEY=你的_glm_key
 ```
 > 也可用 `BIDAGENT_API_BASE` / `BIDAGENT_TIER1_MODEL` / `BIDAGENT_TIER2_MODEL` / `BIDAGENT_TIER3_MODEL` 单独覆盖端点与三档模型(便宜路由 / 提取 / 审计)。
 
-### 3. 分析标书
+### 3. 使用方式一：Web 界面（推荐）
+
+**启动后端：**
+```bash
+# 确保已配置 BIDAGENT_API_KEY（同上）
+pip install fastapi uvicorn python-multipart sse-starlette
+uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+**启动前端（另一个终端）：**
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+浏览器打开 `http://localhost:5173`，即可使用：
+- **仪表盘** — 查看历史分析记录、管理维度规则库、新建分析
+- **上传分析** — 拖拽/选择标书文件（PDF/DOC/DOCX/XLS/XLSX），实时进度条展示 pipeline 各阶段
+- **报告审阅** — 维度卡片列表，每条带页码溯源+原文证据。逐条标记错误、补充遗漏维度
+- **反馈训练** — 提交反馈后 LLM 提炼候选模式，人工审核批准/拒绝后入库自学习
+
+### 4. 使用方式二：CLI 命令行
 ```bash
 bidagent analyze 某招标文件.doc          # 也支持 .pdf / .docx / .xlsx / .xls
 ```
@@ -39,7 +65,7 @@ bidagent analyze 某招标文件.doc          # 也支持 .pdf / .docx / .xlsx /
 - `--out <dir>` —— 中间产物输出根目录(默认 `output`)
 - `--no-persist` —— 不落盘,只打印报告
 
-### 4. 反馈闭环(发现漏了/错了 → 让智能体下次考虑)
+### 5. 反馈闭环（发现漏了/错了 → 让智能体下次考虑）
 ```bash
 bidagent feedback --doc 某招标文件.doc \
   --missed "履约保证金没提取" \
@@ -47,7 +73,7 @@ bidagent feedback --doc 某招标文件.doc \
 ```
 逐条交互:`y`(通过 → 写关系库,**下次 analyze 自动合并进维度库**) / `n`(不通过 → 写向量库软经验) / `s`(跳过)。非交互:`--yes-all` / `--no-all`。
 
-### 5. 旧版 `.doc` / `.xls` 支持
+### 6. 旧版 `.doc` / `.xls` 支持
 - `.doc` 需本机装 **LibreOffice**(或 `export BIDAGENT_SOFFICE=/path/to/soffice.exe`)。
 - `.xls` 用 xlrd,装完即用。
 - 注:Word/Excel/经转换的 .doc 无原生页码,溯源显示"第 0 页 / 章节定位";要真页码用 PDF。
@@ -65,8 +91,15 @@ for d in load_dimensions(): print(d.id, d.name, '|', d.requirement_type, '| hint
 "
 ```
 
-## 架构(七层 + 记忆/评测)
+## 架构（七层管线 + 记忆/评测 + Web 服务层）
+
 ```
+Web 前端(React + shadcn/ui) ──HTTP/SSE──→ FastAPI ──→ pipeline ──→ 报告
+   Dashboard · 上传 · 进度   实时推送      backend/   (异步封装)
+   维度报告 · 逐条反馈 · 模式审核
+
+CLI: bidagent analyze / feedback
+
 接入(PDF/Word/Excel)→ 解析(表格感知+OCR)→ chunk(带页码)
   → Tier1 路由 → Tier2 提取 → 归并去重 → Critic 审计 → 报告渲染 → 落盘
                                                           ↑
@@ -75,8 +108,13 @@ for d in load_dimensions(): print(d.id, d.name, '|', d.requirement_type, '| hint
 准确度三道防线:**(1)** Critic 确定性证据核验(抓臆造)+ LLM 反向查漏;**(2)** 高 recall 路由 + 值归一化 + 骨架化冲突检测;**(3)** 金标集评测(recall/precision/page-accuracy)。
 
 ## 测试
+
 ```bash
-pytest -q          # 全量(注:个别 chroma 向量库测试需联网下载 embedding 模型,离线会 skip/ deselect)
+# 后端测试
+pytest -q          # 全量 151 个测试（注：个别 chroma 向量库测试需联网下载 embedding 模型，离线会 skip）
+
+# 前端构建验证
+cd frontend && npm run build     # TypeScript 类型检查 + Vite 生产构建
 ```
 
 ## 环境变量速查

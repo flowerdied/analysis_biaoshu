@@ -49,13 +49,24 @@ def infer_hidden_requirements(
     return hidden
 
 
+def _bigrams(text: str) -> set[str]:
+    """2-gram 滑动窗口,用于中文语义重叠判定(比单字重叠判别力强得多)。"""
+    return {text[i:i+2] for i in range(len(text)-1)}
+
 def _already_covered(requirement: str, found_dims: list[DimensionFinding]) -> bool:
-    """检查隐含要求是否已被显式维度覆盖(避免重复)。简单文本重叠判定。"""
-    req_words = set(requirement)
+    """检查隐含要求是否已被显式维度覆盖(避免重复)。
+
+    用 bigram 重叠率判定 —— 中文单字重叠(如'的''应''投标')太容易≥40%导致假"已覆盖",
+    bigram 的判别力强得多:只有真正讨论同一事项时才会有高 bigram 重叠。
+    """
+    req_bi = _bigrams(requirement)
+    if not req_bi:
+        return False
     for dim in found_dims:
         dim_text = dim.value + " " + " ".join(e.verbatim_quote for e in dim.evidence)
-        overlap = len(req_words & set(dim_text)) / max(len(req_words), 1)
-        if overlap > 0.4:  # 40% 字符重叠 → 已覆盖
+        dim_bi = _bigrams(dim_text)
+        overlap = len(req_bi & dim_bi) / len(req_bi)
+        if overlap > 0.12:  # 12% bigram 重叠 → 语义已覆盖
             return True
     return False
 
@@ -67,7 +78,7 @@ def _grade_to_risk(grade: str) -> str:
 def _regulation_to_finding(rule: RegulationRule) -> DimensionFinding:
     return DimensionFinding(
         dimension_id=f"H_{rule.id}",
-        dimension_name=f"[{rule.grade}] {rule.law}第{rule.article}条",
+        dimension_name=f"[{rule.grade}] {rule.law}{rule.article}",
         category="法律",
         found=True,
         value=rule.implied_requirement,
@@ -75,7 +86,7 @@ def _regulation_to_finding(rule: RegulationRule) -> DimensionFinding:
         requirement_type=rule.requirement_type,
         evidence=[Evidence(
             page=0,
-            verbatim_quote=f"【{rule.law} 第{rule.article}条】{rule.implied_requirement}",
+            verbatim_quote=f"【{rule.law} {rule.article}】{rule.implied_requirement}",
             chunk_id=rule.id,
         )],
         hidden=True,

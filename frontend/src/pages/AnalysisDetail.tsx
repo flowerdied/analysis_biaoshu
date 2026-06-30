@@ -1,8 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useSSE } from '@/hooks/useSSE';
 import { useAnalysis } from '@/hooks/useAnalysis';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import ProgressPanel from '@/components/analysis/ProgressPanel';
 import ReportSummary from '@/components/analysis/ReportSummary';
 import HitDimensionCard from '@/components/analysis/HitDimensionCard';
@@ -10,8 +13,8 @@ import HiddenRequirementCard from '@/components/analysis/HiddenRequirementCard';
 import ExperiencePanel from '@/components/analysis/ExperiencePanel';
 import WrongDimensionCard from '@/components/feedback/WrongDimensionCard';
 import MissedDimensionForm from '@/components/feedback/MissedDimensionForm';
-import { submitFeedback, approvePatterns } from '@/api/client';
-import type { DimensionFinding, CandidatePattern } from '@/types';
+import { submitFeedback, approvePatterns, createSelfAudit, getSelfAudit } from '@/api/client';
+import type { DimensionFinding, CandidatePattern, SelfAuditTaskInfo, AuditMatch } from '@/types';
 
 export default function AnalysisDetail() {
   const { taskId } = useParams<{ taskId: string }>();
@@ -40,6 +43,43 @@ export default function AnalysisDetail() {
   const [submitting, setSubmitting] = useState(false);
   const [hitExpanded, setHitExpanded] = useState(true);
   const [hiddenExpanded, setHiddenExpanded] = useState(true);
+
+  // ── 自资质审验 ──────────────────────────────────────
+  const saSSE = useSSE(taskId ?? null, taskId ? `/api/analysis/${taskId}/self-audit/sse` : undefined);
+  const { data: selfAuditTask, refetch: refetchSelfAudit } = useQuery<SelfAuditTaskInfo>({
+    queryKey: ['self-audit', taskId],
+    queryFn: () => getSelfAudit(taskId!),
+    enabled: !!taskId && task?.status === 'completed',
+  });
+  const saPrevComplete = useRef(false);
+  useEffect(() => {
+    if (saSSE.isComplete && !saPrevComplete.current) {
+      saPrevComplete.current = true;
+      const timer = setTimeout(() => refetchSelfAudit(), 500);
+      return () => clearTimeout(timer);
+    }
+  }, [saSSE.isComplete, refetchSelfAudit]);
+
+  const [enterpriseFiles, setEnterpriseFiles] = useState<File[]>([]);
+  const [saSubmitting, setSaSubmitting] = useState(false);
+  const [saError, setSaError] = useState<string | null>(null);
+  const enterpriseInputRef = useRef<HTMLInputElement>(null);
+
+  const handleStartSelfAudit = async () => {
+    if (!taskId || enterpriseFiles.length === 0) return;
+    setSaSubmitting(true);
+    setSaError(null);
+    try {
+      saPrevComplete.current = false;
+      await createSelfAudit(taskId, enterpriseFiles);
+      refetchSelfAudit();
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : '上传失败';
+      setSaError(msg);
+    } finally {
+      setSaSubmitting(false);
+    }
+  };
 
   const handleMarkWrong = (dim: DimensionFinding) => {
     setWrongDims(prev => [...prev, { dim, reason: '' }]);
@@ -143,6 +183,216 @@ export default function AnalysisDetail() {
                 <HiddenRequirementCard key={item.dimension_id} item={item} />
               ))}
             </div>
+          )}
+        </div>
+      )}
+
+      {/* ⚖️ 自资质审验 */}
+      {task.status === 'completed' && (
+        <div className="mt-6 border-t pt-4" style={{ borderColor: '#e5e7eb' }}>
+          <h3 className="font-semibold text-sm text-gray-700 mb-3 flex items-center gap-1.5">
+            ⚖️ 自资质审验
+          </h3>
+
+          {/* Self-audit loading / running */}
+          {(selfAuditTask?.status === 'queued' || selfAuditTask?.status === 'running' || (!selfAuditTask?.audit_report && saSSE.stage && !saSSE.isComplete && !saSSE.error)) && (
+            <ProgressPanel stage={saSSE.stage} message={saSSE.message} percent={saSSE.percent} error={saSSE.error} />
+          )}
+
+          {/* Self-audit failed */}
+          {selfAuditTask?.status === 'failed' && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-600 mb-2">
+              自审失败: {selfAuditTask.error || '未知错误'}
+            </div>
+          )}
+
+          {/* Self-audit results */}
+          {selfAuditTask?.status === 'completed' && selfAuditTask.audit_report && (
+            <div>
+              {/* Scoring summary */}
+              <Card className="mb-4">
+                <CardHeader>
+                  <CardTitle>审验评分</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div className="text-center">
+                      <p className="text-2xl font-bold text-green-600">{selfAuditTask.satisfied_count}</p>
+                      <p className="text-xs text-gray-500">满足</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-2xl font-bold text-yellow-600">{(selfAuditTask.audit_report as any).partial_count ?? 0}</p>
+                      <p className="text-xs text-gray-500">部分满足</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-2xl font-bold text-red-600">{selfAuditTask.fatal_count}</p>
+                      <p className="text-xs text-gray-500">废标风险</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-2xl font-bold text-blue-600">
+                        {selfAuditTask.total_score}<span className="text-sm text-gray-400">/{selfAuditTask.max_score}</span>
+                      </p>
+                      <p className="text-xs text-gray-500">总分</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Match results */}
+              {selfAuditTask.audit_report.matches && selfAuditTask.audit_report.matches.length > 0 && (
+                <Card className="mb-4">
+                  <CardHeader>
+                    <CardTitle>审查明细 <span className="text-gray-400 font-normal text-sm ml-1">（共 {selfAuditTask.audit_report.matches.length} 项）</span></CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {selfAuditTask.audit_report.matches.map((m: AuditMatch, i: number) => {
+                      const levelVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'outline' | 'ghost'> = {
+                        '满足': 'default', '部分满足': 'secondary', '不满足': 'destructive', '不确定': 'outline',
+                      };
+                      const levelIcon: Record<string, string> = {
+                        '满足': '✅', '部分满足': '⚠️', '不满足': '❌', '不确定': '❓',
+                      };
+                      const riskVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'outline' | 'ghost'> = {
+                        '废标风险': 'destructive', '失分风险': 'secondary', '正常': 'outline',
+                      };
+                      return (
+                        <div key={m.requirement_id || i} className="flex items-start gap-3 py-3 px-1 border-b border-gray-100 last:border-b-0">
+                          <span className="text-lg mt-0.5 shrink-0">{levelIcon[m.level] ?? '❓'}</span>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                              <span className="text-xs font-mono text-gray-400">{m.requirement_id}</span>
+                              <Badge variant={levelVariant[m.level] ?? 'outline'}>{m.level}</Badge>
+                              <Badge variant={riskVariant[m.risk_flag] ?? 'outline'}>{m.risk_flag}</Badge>
+                              <Badge variant="ghost" className="text-gray-500">{m.requirement_type}</Badge>
+                            </div>
+                            <p className="text-sm text-gray-800">{m.requirement_text}</p>
+                            {m.gap && (
+                              <p className="text-xs text-gray-500 mt-1">
+                                <span className="font-medium">差距说明：</span>{m.gap}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Q&A advice */}
+              {selfAuditTask.audit_report.qa_advice && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>问答建议</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
+                      {selfAuditTask.audit_report.qa_advice}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          )}
+
+          {/* Upload form (no self-audit yet, and not currently running) */}
+          {!selfAuditTask && (
+            <div className="border-2 border-dashed rounded-lg p-6 text-center border-gray-300 hover:border-gray-400 transition-colors">
+              <p className="text-sm text-gray-500 mb-3">上传企业资质文件进行自资质审验</p>
+              <p className="text-xs text-gray-400 mb-3">支持 PDF / DOC / DOCX / XLS / XLSX（可多选）</p>
+
+              <div className="max-h-36 overflow-auto mb-3">
+                {enterpriseFiles.map((f, i) => (
+                  <div key={i} className="flex items-center justify-between text-sm bg-gray-50 rounded px-3 py-1.5 mb-1">
+                    <span className="truncate">{f.name}</span>
+                    <button
+                      onClick={() => setEnterpriseFiles(prev => prev.filter((_, idx) => idx !== i))}
+                      className="text-red-400 hover:text-red-600 ml-2"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => enterpriseInputRef.current?.click()}
+                >
+                  选择文件
+                </Button>
+                <input
+                  ref={enterpriseInputRef}
+                  type="file"
+                  multiple
+                  accept=".pdf,.doc,.docx,.xls,.xlsx"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files) setEnterpriseFiles(prev => [...prev, ...Array.from(e.target.files!)]);
+                  }}
+                />
+                <Button
+                  size="sm"
+                  className="bg-blue-600 hover:bg-blue-700"
+                  onClick={handleStartSelfAudit}
+                  disabled={saSubmitting || enterpriseFiles.length === 0}
+                >
+                  {saSubmitting ? '提交中...' : '开始审查'}
+                </Button>
+              </div>
+
+              {saError && (
+                <div className="mt-3 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-600">
+                  {saError}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Re-show upload section on top of completed results for re-audit */}
+          {selfAuditTask?.status === 'completed' && (
+            <details className="mt-3">
+              <summary className="text-xs text-gray-400 cursor-pointer hover:text-gray-600">重新审查 (上传新的企业文件)</summary>
+              <div className="border-2 border-dashed rounded-lg p-4 text-center border-gray-300 mt-2">
+                <div className="max-h-36 overflow-auto mb-3">
+                  {enterpriseFiles.map((f, i) => (
+                    <div key={i} className="flex items-center justify-between text-sm bg-gray-50 rounded px-3 py-1.5 mb-1">
+                      <span className="truncate">{f.name}</span>
+                      <button
+                        onClick={() => setEnterpriseFiles(prev => prev.filter((_, idx) => idx !== i))}
+                        className="text-red-400 hover:text-red-600 ml-2"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center justify-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => enterpriseInputRef.current?.click()}
+                  >
+                    选择文件
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="bg-blue-600 hover:bg-blue-700"
+                    onClick={handleStartSelfAudit}
+                    disabled={saSubmitting || enterpriseFiles.length === 0}
+                  >
+                    {saSubmitting ? '提交中...' : '重新审查'}
+                  </Button>
+                </div>
+                {saError && (
+                  <div className="mt-3 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-600">
+                    {saError}
+                  </div>
+                )}
+              </div>
+            </details>
           )}
         </div>
       )}

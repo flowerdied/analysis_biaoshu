@@ -87,32 +87,38 @@ class TaskStore:
             return True
         return False
 
-    # ── 自资质审验任务 ──────────────────────────────────────
+    # ── 自资质审验任务 (嵌套在分析任务下) ──────────────────
 
-    def create_self_audit_task(self, tender_name: str, enterprise_names: list[str]) -> SelfAuditTaskInfo:
-        task_id = uuid.uuid4().hex[:12]
+    def _self_audit_key(self, analysis_task_id: str) -> str:
+        return f"{analysis_task_id}_self_audit"
+
+    def create_self_audit_task(self, analysis_task_id: str, enterprise_names: list[str]) -> SelfAuditTaskInfo:
         now = datetime.now(timezone.utc).isoformat()
         t = SelfAuditTaskInfo(
-            task_id=task_id, status="queued", tender_name=tender_name,
+            task_id=analysis_task_id, status="queued",
             enterprise_names=enterprise_names, created_at=now,
         )
-        self._self_audit_tasks[task_id] = t
+        key = self._self_audit_key(analysis_task_id)
+        self._self_audit_tasks[key] = t
         self._save_self_audit_index()
         return t
 
-    def get_self_audit_task(self, task_id: str) -> Optional[SelfAuditTaskInfo]:
-        return self._self_audit_tasks.get(task_id)
+    def get_self_audit_task(self, analysis_task_id: str) -> Optional[SelfAuditTaskInfo]:
+        key = self._self_audit_key(analysis_task_id)
+        return self._self_audit_tasks.get(key)
 
-    def update_self_audit_status(self, task_id: str, status: str):
-        if task_id in self._self_audit_tasks:
-            self._self_audit_tasks[task_id].status = status
+    def update_self_audit_status(self, analysis_task_id: str, status: str):
+        key = self._self_audit_key(analysis_task_id)
+        if key in self._self_audit_tasks:
+            self._self_audit_tasks[key].status = status
             self._save_self_audit_index()
 
-    def set_self_audit_report(self, task_id: str, report: dict, capability_count: int,
+    def set_self_audit_report(self, analysis_task_id: str, report: dict, capability_count: int,
                                fatal_count: int, satisfied_count: int,
                                total_score: float, max_score: float):
-        if task_id in self._self_audit_tasks:
-            t = self._self_audit_tasks[task_id]
+        key = self._self_audit_key(analysis_task_id)
+        if key in self._self_audit_tasks:
+            t = self._self_audit_tasks[key]
             t.status = "completed"
             t.audit_report = report
             t.capability_count = capability_count
@@ -122,9 +128,10 @@ class TaskStore:
             t.max_score = max_score
             self._save_self_audit_index()
 
-    def set_self_audit_error(self, task_id: str, error: str):
-        if task_id in self._self_audit_tasks:
-            t = self._self_audit_tasks[task_id]
+    def set_self_audit_error(self, analysis_task_id: str, error: str):
+        key = self._self_audit_key(analysis_task_id)
+        if key in self._self_audit_tasks:
+            t = self._self_audit_tasks[key]
             t.status = "failed"
             t.error = error
             self._save_self_audit_index()

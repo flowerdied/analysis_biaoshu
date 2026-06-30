@@ -140,23 +140,28 @@ class PipelineService:
                 {"dimension_name": pattern.dimension_name},
             )
 
-    async def run_self_audit_async(self, task_id: str, tender_path: str,
+    async def run_self_audit_async(self, task_id: str, tender_report_json: dict,
                                     enterprise_paths: list[str]):
-        """异步执行自资质审验,通过 SSE 推送进度。"""
+        """异步执行自资质审验,复用已有标书报告,通过 SSE 推送进度。"""
         self.task_store.update_self_audit_status(task_id, "running")
 
         def _run():
-            from bidagent.pipeline import run_self_audit
-            return run_self_audit(
-                tender_path, enterprise_paths, self.llm,
-                enable_ocr=False, db_path=self.db_path, generate_qa=True,
+            from bidagent.models import Report
+            from bidagent.pipeline import run_self_audit_from_report
+            report = Report(**tender_report_json)
+            return run_self_audit_from_report(
+                report, enterprise_paths, self.llm, generate_qa=True,
             )
 
         loop = asyncio.get_event_loop()
         try:
-            self.sse.push(task_id, "progress", {"stage": "tender_analysis", "message": "正在分析标书...", "percent": 10})
+            self.sse.push(task_id + "_self_audit", "progress", {
+                "stage": "enterprise_parsing",
+                "message": "正在解析企业文件...",
+                "percent": 10,
+            })
             audit = await loop.run_in_executor(None, _run)
-            self.sse.push(task_id, "progress", {
+            self.sse.push(task_id + "_self_audit", "progress", {
                 "stage": "audit_complete",
                 "message": f"自审完成:满足 {audit.satisfied_count}/{audit.fatal_count} 废标风险",
                 "percent": 95,
@@ -171,10 +176,10 @@ class PipelineService:
                 total_score=audit.total_score,
                 max_score=audit.max_score,
             )
-            self.sse.push(task_id, "complete", {"task_id": task_id})
+            self.sse.push(task_id + "_self_audit", "complete", {"task_id": task_id})
             return audit
         except Exception as e:
             logger.exception("自审任务 %s 失败", task_id)
-            self.sse.push(task_id, "error", {"message": f"自审失败: {e}"})
+            self.sse.push(task_id + "_self_audit", "error", {"message": f"自审失败: {e}"})
             self.task_store.set_self_audit_error(task_id, str(e))
             raise

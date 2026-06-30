@@ -169,25 +169,30 @@ def run_self_audit(
     3) 匹配 + 打分
     4) (可选)LLM 答疑生成
     """
+    # 复用 run_self_audit_from_report,先分析标书得到 Report
+    tender_report = analyze([tender_path], llm, enable_ocr=enable_ocr, db_path=db_path)
+    return run_self_audit_from_report(tender_report, enterprise_paths, llm, generate_qa=generate_qa)
+
+
+def run_self_audit_from_report(
+    report: Report,
+    enterprise_paths: list[str],
+    llm: LLMClient,
+    *,
+    generate_qa: bool = True,
+) -> AuditReport:
+    """自资质审验:复用已有标书分析报告,只解析企业文件 → 匹配打分。"""
     from bidagent.enterprise.enterprise_parser import parse_enterprise_file
     from bidagent.audit.scorer import score_audit
     from bidagent.audit.qa_generator import generate_qa_advice
 
-    # 1) 分析标书(拿到维度提取结果)
-    tender_report = analyze([tender_path], llm, enable_ocr=enable_ocr, db_path=db_path)
-
-    # 2) 解析企业文件 → 提取能力
     capabilities: list[EnterpriseCapability] = []
     for ent_path in enterprise_paths:
         caps = parse_enterprise_file(ent_path)
         capabilities.extend(caps)
         logger.info("企业文件 %s → %d 条能力", ent_path, len(caps))
 
-    # 3) 匹配 + 打分
-    audit = score_audit(tender_report, capabilities)
-
-    # 4) 答疑生成
+    audit = score_audit(report, capabilities)
     if generate_qa:
         generate_qa_advice(audit, llm)
-
     return audit

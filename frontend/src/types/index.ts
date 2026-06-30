@@ -173,7 +173,7 @@ export interface SelfAuditReport {
 export interface SelfAuditTaskInfo {
   task_id: string;
   status: 'queued' | 'running' | 'completed' | 'failed';
-  tender_name: string;
+  tender_name?: string;
   enterprise_names: string[];
   capability_count: number;
   fatal_count: number;

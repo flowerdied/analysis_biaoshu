@@ -102,7 +102,6 @@ class DimensionResponse(BaseModel):
 class SelfAuditTaskInfo(BaseModel):
     task_id: str
     status: Literal["queued", "running", "completed", "failed"] = "queued"
-    tender_name: str = ""
     enterprise_names: list[str] = Field(default_factory=list)
     created_at: str = ""
     capability_count: int = 0

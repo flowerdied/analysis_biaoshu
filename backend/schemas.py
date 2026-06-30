@@ -28,7 +28,7 @@ class TaskListResponse(BaseModel):
 
 
 class SSEProgressEvent(BaseModel):
-    stage: Literal["parsing", "extracting", "reducing", "auditing", "complete"]
+    stage: Literal["parsing", "extracting", "reducing", "auditing", "inferring", "complete"]
     message: str
     percent: float
     dimension: Optional[str] = None

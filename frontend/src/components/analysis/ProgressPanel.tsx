@@ -5,6 +5,7 @@ const STAGE_LABELS: Record<string, string> = {
   extracting: '🔍 提取维度',
   reducing: '🔗 合并结果',
   auditing: '✅ 审计证据',
+  inferring: '🧠 推断隐藏要求',
   complete: '🎉 分析完成',
 };
 

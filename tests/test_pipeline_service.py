@@ -26,7 +26,7 @@ async def test_run_analysis_propagates_callback():
     fake_report.missing_dimensions = []
     fake_report.conflicts = []
     fake_report.summary = ""
-    fake_report.model_dump.return_value = {"dimensions": [], "missing_dimensions": [], "conflicts": []}
+    fake_report.model_dump.return_value = {"dimensions": [], "missing_dimensions": [], "conflicts": [], "hidden_dimensions": []}
 
     with patch("bidagent.pipeline.analyze", return_value=fake_report) as mock_analyze:
         await svc.run_analysis(t.task_id, ["fake.pdf"], out_dir=None)

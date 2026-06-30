@@ -74,10 +74,11 @@ def test_progress_callback_receives_expected_sequence(tender_docx):
 
     # Verify stages are in the expected order
     expected_stage_order = ["parsing", "parsing", "extracting", "extracting",
-                           "extracting", "reducing", "auditing", "auditing", "complete"]
+                           "extracting", "reducing", "auditing", "auditing",
+                           "inferring", "inferring", "complete"]
     actual_stages = [c[0] for c in calls]
     # Check that stages are in a valid pipeline order (non-repeating progression)
-    stage_progression = {"parsing": 0, "extracting": 1, "reducing": 2, "auditing": 3, "complete": 4}
+    stage_progression = {"parsing": 0, "extracting": 1, "reducing": 2, "auditing": 3, "inferring": 4, "complete": 5}
     stage_indices = [stage_progression[s] for s in actual_stages]
     assert stage_indices == sorted(stage_indices), f"stages not in order: {actual_stages}"
 

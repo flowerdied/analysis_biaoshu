@@ -85,9 +85,28 @@ def analyze(
     # 6) Critic 审计(传 routing 把复查语料限定到相关 chunk,省 token)
     _progress("auditing", "正在审计证据可靠性...", 85)
     report = audit_report(report, all_chunks, dimensions, llm, routing=routing)
-    _progress("auditing", "审计完成", 95)
+    _progress("auditing", "审计完成", 88)
 
-    # 7)(可选)持久化中间产物供人工核验:切分后的 chunks + 最终 report
+    # 7) 隐藏应标要求推理
+    _progress("inferring", "正在推断隐藏应标要求...", 88)
+    try:
+        from bidagent.regulations.regulation_lib import load_regulations
+        from bidagent.memory.vector_store import ExperienceStore
+        from bidagent.inference.hidden_infer import infer_hidden_requirements
+        from bidagent.config import VECTOR_DIR
+
+        regulations = load_regulations()  # 仅 YAML 种子
+        exp_store = ExperienceStore(VECTOR_DIR)
+        report.hidden_dimensions = infer_hidden_requirements(
+            report, regulations, experience_store=exp_store,
+        )
+        _progress("inferring",
+                  f"隐藏应标要求推理完成(~{len(report.hidden_dimensions)} 条)", 95)
+    except Exception:
+        logger.warning("隐藏应标要求推理失败(已忽略)", exc_info=True)
+        report.hidden_dimensions = []
+
+    # 8)(可选)持久化中间产物供人工核验:切分后的 chunks + 最终 report
     if out_dir:
         run_dir = persistence.make_run_dir(out_dir, names or [Path(p).name for p in paths])
         artifacts = persistence.dump_artifacts(all_chunks, report, run_dir)

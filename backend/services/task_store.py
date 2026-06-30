@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
-from backend.schemas import TaskInfo, TaskListResponse
+from backend.schemas import TaskInfo, TaskListResponse, SelfAuditTaskInfo
 
 
 class TaskStore:
@@ -13,7 +13,10 @@ class TaskStore:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self._index_path = self.data_dir / "_tasks_index.json"
         self._tasks: dict[str, TaskInfo] = {}
+        self._self_audit_index_path = self.data_dir / "_self_audit_tasks_index.json"
+        self._self_audit_tasks: dict[str, SelfAuditTaskInfo] = {}
         self._load_index()
+        self._load_self_audit_index()
 
     def _load_index(self):
         if self._index_path.exists():
@@ -23,6 +26,15 @@ class TaskStore:
     def _save_index(self):
         raw = {k: v.model_dump() for k, v in self._tasks.items()}
         self._index_path.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def _load_self_audit_index(self):
+        if self._self_audit_index_path.exists():
+            raw = json.loads(self._self_audit_index_path.read_text(encoding="utf-8"))
+            self._self_audit_tasks = {k: SelfAuditTaskInfo(**v) for k, v in raw.items()}
+
+    def _save_self_audit_index(self):
+        raw = {k: v.model_dump() for k, v in self._self_audit_tasks.items()}
+        self._self_audit_index_path.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def create_task(self, doc_names: list[str]) -> TaskInfo:
         task_id = uuid.uuid4().hex[:12]
@@ -74,3 +86,45 @@ class TaskStore:
             self._save_index()
             return True
         return False
+
+    # ── 自资质审验任务 ──────────────────────────────────────
+
+    def create_self_audit_task(self, tender_name: str, enterprise_names: list[str]) -> SelfAuditTaskInfo:
+        task_id = uuid.uuid4().hex[:12]
+        now = datetime.now(timezone.utc).isoformat()
+        t = SelfAuditTaskInfo(
+            task_id=task_id, status="queued", tender_name=tender_name,
+            enterprise_names=enterprise_names, created_at=now,
+        )
+        self._self_audit_tasks[task_id] = t
+        self._save_self_audit_index()
+        return t
+
+    def get_self_audit_task(self, task_id: str) -> Optional[SelfAuditTaskInfo]:
+        return self._self_audit_tasks.get(task_id)
+
+    def update_self_audit_status(self, task_id: str, status: str):
+        if task_id in self._self_audit_tasks:
+            self._self_audit_tasks[task_id].status = status
+            self._save_self_audit_index()
+
+    def set_self_audit_report(self, task_id: str, report: dict, capability_count: int,
+                               fatal_count: int, satisfied_count: int,
+                               total_score: float, max_score: float):
+        if task_id in self._self_audit_tasks:
+            t = self._self_audit_tasks[task_id]
+            t.status = "completed"
+            t.audit_report = report
+            t.capability_count = capability_count
+            t.fatal_count = fatal_count
+            t.satisfied_count = satisfied_count
+            t.total_score = total_score
+            t.max_score = max_score
+            self._save_self_audit_index()
+
+    def set_self_audit_error(self, task_id: str, error: str):
+        if task_id in self._self_audit_tasks:
+            t = self._self_audit_tasks[task_id]
+            t.status = "failed"
+            t.error = error
+            self._save_self_audit_index()

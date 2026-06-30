@@ -97,3 +97,18 @@ class DimensionResponse(BaseModel):
     locate_in: list[str]
     description: str
     source: Literal["seed", "user"]
+
+
+class SelfAuditTaskInfo(BaseModel):
+    task_id: str
+    status: Literal["queued", "running", "completed", "failed"] = "queued"
+    tender_name: str = ""
+    enterprise_names: list[str] = Field(default_factory=list)
+    created_at: str = ""
+    capability_count: int = 0
+    fatal_count: int = 0
+    satisfied_count: int = 0
+    total_score: float = 0.0
+    max_score: float = 0.0
+    audit_report: Optional[dict] = None
+    error: Optional[str] = None

@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from backend.api import analysis, sse as sse_api, dimensions, tasks as tasks_api
+from backend.api import analysis, self_audit as self_audit_api, sse as sse_api, dimensions, tasks as tasks_api
 from backend.services.task_store import TaskStore
 from backend.services.sse_manager import SSEManager
 from backend.services.pipeline_service import PipelineService
@@ -28,6 +28,7 @@ def create_app(task_store=None, sse_manager=None):
     app.state.llm = llm
     app.state.pipeline_service = PipelineService(llm=llm, db_path=DB_PATH, sse_manager=app.state.sse_manager, task_store=app.state.task_store)
     app.include_router(analysis.router)
+    app.include_router(self_audit_api.router)
     app.include_router(sse_api.router)
     app.include_router(dimensions.router)
     app.include_router(tasks_api.router)

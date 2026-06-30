@@ -139,3 +139,42 @@ class PipelineService:
                 f"[未通过反馈] {pattern.dimension_name}: {pattern.reason}",
                 {"dimension_name": pattern.dimension_name},
             )
+
+    async def run_self_audit_async(self, task_id: str, tender_path: str,
+                                    enterprise_paths: list[str]):
+        """异步执行自资质审验,通过 SSE 推送进度。"""
+        self.task_store.update_self_audit_status(task_id, "running")
+
+        def _run():
+            from bidagent.pipeline import run_self_audit
+            return run_self_audit(
+                tender_path, enterprise_paths, self.llm,
+                enable_ocr=False, db_path=self.db_path, generate_qa=True,
+            )
+
+        loop = asyncio.get_event_loop()
+        try:
+            self.sse.push(task_id, "progress", {"stage": "tender_analysis", "message": "正在分析标书...", "percent": 10})
+            audit = await loop.run_in_executor(None, _run)
+            self.sse.push(task_id, "progress", {
+                "stage": "audit_complete",
+                "message": f"自审完成:满足 {audit.satisfied_count}/{audit.fatal_count} 废标风险",
+                "percent": 95,
+            })
+
+            report_dict = audit.model_dump()
+            self.task_store.set_self_audit_report(
+                task_id, report_dict,
+                capability_count=len(audit.capabilities),
+                fatal_count=audit.fatal_count,
+                satisfied_count=audit.satisfied_count,
+                total_score=audit.total_score,
+                max_score=audit.max_score,
+            )
+            self.sse.push(task_id, "complete", {"task_id": task_id})
+            return audit
+        except Exception as e:
+            logger.exception("自审任务 %s 失败", task_id)
+            self.sse.push(task_id, "error", {"message": f"自审失败: {e}"})
+            self.task_store.set_self_audit_error(task_id, str(e))
+            raise

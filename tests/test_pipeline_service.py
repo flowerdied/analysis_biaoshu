@@ -67,7 +67,8 @@ async def test_apply_feedback_returns_patterns():
     sse = SSEManager()
     store = TaskStore(Path(tempfile.mkdtemp()))
     t = store.create_task(["fake.pdf"])
-    svc = PipelineService(llm=None, db_path=":memory:", sse_manager=sse, task_store=store)
+    mock_llm = MagicMock()
+    svc = PipelineService(llm=mock_llm, db_path=":memory:", sse_manager=sse, task_store=store)
 
     fake_pattern = MagicMock()
     fake_pattern.dimension_name = "测试"
@@ -76,12 +77,13 @@ async def test_apply_feedback_returns_patterns():
     fake_pattern.reason = "c"
 
     with patch("bidagent.pipeline.apply_feedback", return_value=[fake_pattern]):
-        patterns = svc.apply_feedback(
+        patterns, status = svc.apply_feedback(
             task_id=t.task_id,
             feedback=FeedbackRequest(
                 wrong=[{"dim_id": "D1", "reason": "错了"}],
                 missed=[{"name": "新维度", "category": "资格", "requirement_type": "实质性", "find_hints": ["x"], "locate_in": ["y"]}]
             )
         )
+        assert status == "ok"
         assert len(patterns) == 1
         assert patterns[0].dimension_name == "测试"

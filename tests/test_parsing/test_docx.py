@@ -18,7 +18,7 @@ def test_parse_docx_emits_chunks_with_section(sample_docx):
     assert len(chunks) >= 1
     joined = "\n".join(c.content for c in chunks)
     assert "资质" in joined and "项目经理" in joined
-    assert all(c.page_start == 0 for c in chunks)  # docx has no native page numbers
+    assert all(c.page_start >= 1 for c in chunks)  # docx 用段落块序号定位（非 0）
     assert any("投标人须知" in c.section_path for c in chunks)
 
 def test_parse_docx_rejects_legacy_doc(tmp_path):
@@ -45,7 +45,7 @@ def test_parse_docx_table_becomes_table_chunk(docx_with_table):
     assert len(table_chunks) == 1
     tc = table_chunks[0]
     assert "评分项" in tc.content and "40" in tc.content
-    assert tc.page_start == 0  # docx, no native page
+    assert tc.page_start >= 1  # docx 用表格序号定位（非 0）
 
 def test_parse_docx_multi_level_heading_reset(tmp_path):
     p = tmp_path / "ml.docx"

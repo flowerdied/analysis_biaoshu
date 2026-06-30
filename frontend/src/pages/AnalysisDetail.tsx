@@ -34,6 +34,7 @@ export default function AnalysisDetail() {
   }[]>([]);
   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
   const [patterns, setPatterns] = useState<CandidatePattern[]>([]);
+  const [extractionStatus, setExtractionStatus] = useState<'ok' | 'llm_unavailable' | 'no_patterns'>('ok');
   const [submitting, setSubmitting] = useState(false);
 
   const handleMarkWrong = (dim: DimensionFinding) => {
@@ -55,6 +56,7 @@ export default function AnalysisDetail() {
         missed: missedDims.filter(m => m.name.trim()),
       });
       setPatterns(result.patterns);
+      setExtractionStatus(result.extraction_status);
       setFeedbackSubmitted(true);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : '提交失败';
@@ -192,7 +194,13 @@ export default function AnalysisDetail() {
         </div>
       )}
 
-      {feedbackSubmitted && patterns.length === 0 && (
+      {feedbackSubmitted && patterns.length === 0 && extractionStatus === 'llm_unavailable' && (
+        <div className="mt-8 p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-center">
+          <p className="text-sm text-yellow-700">⚠️ 反馈已提交，但 LLM 服务未配置，无法提炼候选模式。</p>
+          <p className="text-xs text-yellow-600 mt-1">请检查：1) 是否设置了 BIDAGENT_API_KEY 环境变量，2) 是否重启了后端服务。</p>
+        </div>
+      )}
+      {feedbackSubmitted && patterns.length === 0 && extractionStatus !== 'llm_unavailable' && (
         <div className="mt-8 p-4 bg-gray-50 border rounded-lg text-center">
           <p className="text-sm text-gray-500">✅ 反馈已提交，未提炼出新候选模式</p>
         </div>

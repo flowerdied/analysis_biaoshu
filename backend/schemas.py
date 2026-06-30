@@ -62,6 +62,7 @@ class CandidatePatternResponse(BaseModel):
 
 class PatternsResponse(BaseModel):
     patterns: list[CandidatePatternResponse]
+    extraction_status: Literal["ok", "llm_unavailable", "no_patterns"] = "ok"
 
 
 class PatternApproveRequest(BaseModel):

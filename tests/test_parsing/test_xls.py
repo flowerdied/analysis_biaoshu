@@ -20,7 +20,7 @@ def test_parse_xls_emits_table_chunk(sample_xls):
     c = chunks[0]
     assert c.chunk_type == "table"
     assert c.table_type == "评分"
-    assert c.page_start == 0 and c.section_path == "评分标准"
+    assert c.page_start == 1 and c.section_path == "评分标准"  # 表格序号从 1 开始
     joined = c.content
     assert "技术方案" in joined and "40" in joined and "价格" in joined
 

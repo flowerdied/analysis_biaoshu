@@ -61,7 +61,16 @@ def analyze(
     _progress("extracting", "正在提取维度内容...", 30)
 
     # 4) Tier2 提取(map)→ 归并去重 + 冲突(reduce)
-    findings = extract_from_chunks(routing, chunk_map(all_chunks), dimensions, llm)
+    # 统计总调用次数，用于在 30%~60% 区间内上报进度
+    total_extractions = sum(len(chunk_ids) for chunk_ids in routing.values())
+    def _extraction_progress(current: int, total: int, label: str):
+        pct = 30 + (current / total) * 30 if total > 0 else 60
+        _progress("extracting", f"提取维度 ({current}/{total}): {label}", pct)
+
+    findings = extract_from_chunks(
+        routing, chunk_map(all_chunks), dimensions, llm,
+        progress_callback=_extraction_progress,
+    )
     _progress("extracting", f"提取完成，共 {len(findings)} 条发现", 60)
     merged, conflicts = reduce_findings(findings)
     logger.info("提取 %d 条 finding → 归并 %d 维度, %d 冲突", len(findings), len(merged), len(conflicts))

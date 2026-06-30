@@ -101,6 +101,7 @@ export interface CandidatePattern {
 
 export interface PatternsResponse {
   patterns: CandidatePattern[];
+  extraction_status: 'ok' | 'llm_unavailable' | 'no_patterns';
 }
 
 export interface PatternApproveRequest {

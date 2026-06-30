@@ -61,8 +61,18 @@ class PipelineService:
         self.sse.push(task_id, "complete", {"task_id": task_id})
         return report
 
-    def apply_feedback(self, task_id: str, feedback: FeedbackRequest) -> list[CandidatePatternResponse]:
-        """处理用户反馈，返回 LLM 提炼的候选模式列表。"""
+    def apply_feedback(self, task_id: str, feedback: FeedbackRequest) -> tuple[list[CandidatePatternResponse], str]:
+        """处理用户反馈，返回 (LLM 提炼的候选模式列表, 提取状态)。
+
+        提取状态:
+          - "ok": LLM 成功提炼出候选模式
+          - "llm_unavailable": LLM 未配置或不可用
+          - "no_patterns": LLM 可用但未提炼出新模式
+        """
+        if self.llm is None:
+            logger.warning("LLM 未配置，无法提炼候选模式。task_id=%s", task_id)
+            return [], "llm_unavailable"
+
         fb = Feedback(
             doc_id=task_id,
             missed_dimensions=[m.name for m in feedback.missed],
@@ -73,7 +83,7 @@ class PipelineService:
             )
         )
         patterns = pipeline.apply_feedback(fb, self.llm)
-        return [
+        result = [
             CandidatePatternResponse(
                 index=i,
                 dimension_name=p.dimension_name,
@@ -83,6 +93,8 @@ class PipelineService:
             )
             for i, p in enumerate(patterns)
         ]
+        status = "ok" if result else "no_patterns"
+        return result, status
 
     def approve_pattern(self, pattern: CandidatePatternResponse, approved: bool):
         """批准 → SQLite，拒绝 → ChromaDB。"""

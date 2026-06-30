@@ -2,7 +2,8 @@
 
 Word has no stable native page numbers (pagination is renderer-dependent), so
 section_path (heading path) is used as the primary locator and page_start/
-page_end are set to 0 ("unknown page").
+page_end use sequential chunk numbering (1, 2, 3...) to give users a rough
+position reference within the document.
 
 python-docx can ONLY read OOXML .docx, NOT legacy binary .doc. Legacy .doc is
 rejected up-front with a clear error so callers don't hit an opaque failure
@@ -42,7 +43,7 @@ def parse_docx(path: str, doc_id: str) -> list[Chunk]:
         chunks.append(Chunk(
             id=f"{doc_id}-{seq}",
             doc_id=doc_id,
-            page_start=0, page_end=0,  # docx has no native page numbers
+            page_start=seq, page_end=seq,  # docx 无原生页码，用段落块序号定位
             section_path=" / ".join(section_stack),
             content=content,
             chunk_type="text",
@@ -78,7 +79,7 @@ def parse_docx(path: str, doc_id: str) -> list[Chunk]:
         chunks.append(Chunk(
             id=f"{doc_id}-tbl{seq}",
             doc_id=doc_id,
-            page_start=0, page_end=0,
+            page_start=seq, page_end=seq,  # docx 无原生页码，用表格序号定位
             section_path=" / ".join(section_stack),
             content=md,
             chunk_type="table",

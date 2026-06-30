@@ -1,0 +1,106 @@
+<h2>核心页面布局</h2>
+<p class="subtitle">两个主页面：任务仪表盘 + 分析报告详情（含逐维度反馈）</p>
+
+<div class="split">
+  <div class="mockup">
+    <div class="mockup-header">📊 仪表盘 Dashboard</div>
+    <div class="mockup-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <div style="font-weight:700;font-size:14px;">标书分析工作台</div>
+        <div class="mock-button" style="font-size:12px;">+ 新建分析</div>
+      </div>
+      <hr style="margin:0 0 12px 0;border-color:#e5e7eb;">
+      <div style="margin-bottom:12px;">
+        <div style="font-size:12px;font-weight:600;color:#6b7280;margin-bottom:4px;">分析历史</div>
+        <div style="border:1px solid #e5e7eb;border-radius:8px;padding:10px;margin-bottom:8px;">
+          <div style="font-weight:600;font-size:13px;">江西同益高分子产业园装修工程</div>
+          <div style="display:flex;gap:16px;font-size:11px;color:#6b7280;">
+            <span>📅 2026-06-29 14:30</span>
+            <span>📄 .doc 300页</span>
+            <span>✅ 10/11 维度命中</span>
+          </div>
+        </div>
+        <div style="border:1px solid #e5e7eb;border-radius:8px;padding:10px;margin-bottom:8px;">
+          <div style="font-weight:600;font-size:13px;">XX信息系统招标文件</div>
+          <div style="display:flex;gap:16px;font-size:11px;color:#6b7280;">
+            <span>📅 2026-06-28 09:15</span>
+            <span>📄 .pdf 120页</span>
+            <span>✅ 9/11 维度命中</span>
+          </div>
+        </div>
+      </div>
+      <hr style="margin:0 0 12px 0;border-color:#e5e7eb;">
+      <div style="font-size:12px;font-weight:600;color:#6b7280;margin-bottom:4px;">维度规则库</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <span style="background:#dbeafe;color:#1e40af;padding:2px 10px;border-radius:12px;font-size:11px;">投标资格 12条</span>
+        <span style="background:#dcfce7;color:#166534;padding:2px 10px;border-radius:12px;font-size:11px;">保证金 5条</span>
+        <span style="background:#fef3c7;color:#92400e;padding:2px 10px;border-radius:12px;font-size:11px;">废标条款 8条</span>
+        <span style="background:#ede9fe;color:#5b21b6;padding:2px 10px;border-radius:12px;font-size:11px;">+8 其他维度</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="mockup">
+    <div class="mockup-header">📋 分析报告详情 Analysis Detail</div>
+    <div class="mockup-body">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+        <span style="font-size:12px;color:#6b7280;">← 返回</span>
+        <span style="font-weight:700;font-size:13px;">江西同益高分子产业园装修工程</span>
+      </div>
+      <hr style="margin:0 0 12px 0;border-color:#e5e7eb;">
+      <div style="font-size:12px;font-weight:600;margin-bottom:8px;">分析概要</div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <div style="background:#dcfce7;padding:6px 10px;border-radius:6px;font-size:11px;flex:1;text-align:center;">
+          <div style="font-weight:700;font-size:16px;">10</div>命中
+        </div>
+        <div style="background:#fee2e2;padding:6px 10px;border-radius:6px;font-size:11px;flex:1;text-align:center;">
+          <div style="font-weight:700;font-size:16px;">1</div>遗漏
+        </div>
+        <div style="background:#fef3c7;padding:6px 10px;border-radius:6px;font-size:11px;flex:1;text-align:center;">
+          <div style="font-weight:700;font-size:16px;">0</div>冲突
+        </div>
+      </div>
+      <div style="font-size:12px;font-weight:600;margin-bottom:6px;">维度详情</div>
+      <div style="border:1px solid #d1d5db;border-radius:6px;padding:10px;margin-bottom:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:600;font-size:12px;">D1 投标资格</span>
+          <span style="background:#dcfce7;color:#166534;padding:1px 8px;border-radius:10px;font-size:10px;">✅ 命中</span>
+        </div>
+        <div style="font-size:11px;margin-top:4px;">建筑工程施工总承包壹级 / p.12-15</div>
+        <div style="display:flex;gap:4px;margin-top:4px;">
+          <span class="mock-button" style="font-size:10px;padding:2px 8px;">✏️ 标记错误</span>
+          <span style="font-size:10px;color:#2563eb;align-self:center;">📎 查看证据</span>
+        </div>
+      </div>
+      <div style="border:1px solid #d1d5db;border-radius:6px;padding:10px;margin-bottom:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:600;font-size:12px;">D2 最高限价</span>
+          <span style="background:#dcfce7;color:#166534;padding:1px 8px;border-radius:10px;font-size:10px;">✅ 命中</span>
+        </div>
+        <div style="font-size:11px;margin-top:4px;">¥12,800,000.00 / p.45</div>
+        <div style="display:flex;gap:4px;margin-top:4px;">
+          <span class="mock-button" style="font-size:10px;padding:2px 8px;">✏️ 标记错误</span>
+          <span style="font-size:10px;color:#2563eb;align-self:center;">📎 查看证据</span>
+        </div>
+      </div>
+      <div style="border:1px dashed #fca5a5;border-radius:6px;padding:10px;margin-bottom:6px;background:#fef2f2;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:600;font-size:12px;">D7 其他特殊要求</span>
+          <span style="background:#fee2e2;color:#991b1b;padding:1px 8px;border-radius:10px;font-size:10px;">⚠️ 遗漏</span>
+        </div>
+        <div class="mock-input" style="font-size:11px;width:100%;margin-top:4px;box-sizing:border-box;" placeholder="+ 补充该维度内容..."></div>
+      </div>
+      <div style="margin-top:12px;">
+        <div class="mock-button" style="font-size:12px;width:100%;text-align:center;">📤 提交反馈，训练模型</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="margin-top:24px;">
+  <h3>设计要点</h3>
+  <div class="section" style="font-size:13px;color:#374151;line-height:1.6;">
+    <p><strong>仪表盘（左）：</strong>历史任务卡片列表 + 规则库统计。点击任务进入详情页，点击"新建分析"触发上传弹窗。</p>
+    <p><strong>报告详情（右）：</strong>顶部摘要卡片（命中/遗漏/冲突数），中间维度卡片列表。已命中维度显示绿色+证据摘要+页码链接；遗漏维度红色虚线框+快速补充输入。每个维度卡片有"标记错误"按钮。底部"提交反馈"触发学习流程。</p>
+  </div>
+</div>

@@ -1,3 +1,4 @@
+import logging
 import os
 from pathlib import Path
 from fastapi import FastAPI
@@ -15,12 +16,15 @@ def create_app(task_store=None, sse_manager=None):
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
     app.state.task_store = task_store or TaskStore(Path("output"))
     app.state.sse_manager = sse_manager or SSEManager()
+    logger = logging.getLogger(__name__)
     llm = None
     if API_KEY:
         try:
             llm = OpenAICompatibleClient(MODEL_MAP, API_BASE, API_KEY)
         except Exception:
-            pass
+            logger.exception("LLM 客户端初始化失败，反馈提炼功能不可用")
+    if llm is None:
+        logger.warning("LLM 未配置，反馈提炼功能不可用。请设置 BIDAGENT_API_KEY 环境变量。")
     app.state.llm = llm
     app.state.pipeline_service = PipelineService(llm=llm, db_path=DB_PATH, sse_manager=app.state.sse_manager, task_store=app.state.task_store)
     app.include_router(analysis.router)

@@ -1,4 +1,6 @@
 import logging
+import time
+from typing import Callable
 
 from bidagent.models import Chunk, DimensionSpec, DimensionFinding
 from bidagent.llm.client import LLMClient
@@ -25,17 +27,56 @@ def extract_from_chunks(
     chunks_by_id: dict[str, Chunk],
     dimensions: list[DimensionSpec],
     llm: LLMClient,
+    *,
+    progress_callback: Callable[[int, int, str], None] | None = None,
+    max_retries: int = 2,
 ) -> list[DimensionFinding]:
+    """从路由分派的 chunk 中提取维度。
+
+    progress_callback(current, total, label) — 每完成一次 LLM 提取就回调一次。
+    max_retries: 单次提取失败后的重试次数（首次调用 + 重试 = 1 + max_retries 次机会）。
+    """
     dims_by_id = {d.id: d for d in dimensions}
     findings: list[DimensionFinding] = []
+    # 预计算总调用次数用于进度上报
+    total = sum(len(chunk_ids) for chunk_ids in routing.values())
+    i = 0
     for dim_id, chunk_ids in routing.items():
         dim = dims_by_id[dim_id]
         for cid in chunk_ids:
+            i += 1
             chunk = chunks_by_id[cid]
-            try:
-                f = llm.extract(build_prompt(dim, chunk), DimensionFinding, tier="tier2")
-            except Exception as e:  # isolate one bad chunk — don't abort the whole map
-                logger.warning("tier2 extract failed dim=%s chunk=%s: %s", dim.id, chunk.id, e)
+            label = f"{dim.name} ← {chunk.id}"
+            if progress_callback:
+                try:
+                    progress_callback(i, total, label)
+                except Exception:
+                    logger.debug("进度回调异常(已忽略)", exc_info=True)
+
+            # 带重试的提取
+            f = None
+            last_error = None
+            for attempt in range(1 + max_retries):
+                try:
+                    f = llm.extract(build_prompt(dim, chunk), DimensionFinding, tier="tier2")
+                    break  # 成功则跳出重试循环
+                except Exception as e:
+                    last_error = e
+                    if attempt < max_retries:
+                        wait = 1.0 * (attempt + 1)  # 1s, 2s 递增退避
+                        logger.warning(
+                            "tier2 extract attempt %d/%d failed dim=%s chunk=%s: %s; retry in %.1fs",
+                            attempt + 1, 1 + max_retries, dim.id, chunk.id, e, wait,
+                        )
+                        time.sleep(wait)
+                    else:
+                        logger.warning(
+                            "tier2 extract failed after %d attempts dim=%s chunk=%s: %s",
+                            1 + max_retries, dim.id, chunk.id, e,
+                        )
+
+            if f is None:
+                # 所有重试均失败，填入占位 finding
                 findings.append(DimensionFinding(
                     dimension_id=dim.id,
                     dimension_name=dim.name,
@@ -45,6 +86,7 @@ def extract_from_chunks(
                     requirement_type=dim.requirement_type,
                 ))
                 continue
+
             f.dimension_id = dim.id
             f.dimension_name = dim.name
             f.category = dim.category
@@ -52,7 +94,13 @@ def extract_from_chunks(
             for _e in f.evidence:  # 回填溯源元数据,保证页码/chunk_id 可靠
                 if not _e.chunk_id:
                     _e.chunk_id = chunk.id
-                if not _e.page:
-                    _e.page = chunk.page_start
+                if _e.page <= 0:  # 显式检查：page=0 或负数视为无效
+                    if chunk.page_start >= 1:
+                        _e.page = chunk.page_start
+                    else:
+                        # chunk 本身无有效页码（如旧版 DOCX），从 chunk.id 提取序号
+                        import re
+                        m = re.search(r'(\d+)$', chunk.id)
+                        _e.page = int(m.group(1)) if m else 1
             findings.append(f)
     return findings

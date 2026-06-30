@@ -29,12 +29,17 @@ class FakeLLMClient:
         )
 
 class OpenAICompatibleClient:
-    """生产用:OpenAI 兼容接口(默认对接 GLM)。"""
+    """生产用:OpenAI 兼容接口(默认对接 GLM/DeepSeek)。"""
     def __init__(self, model_map: dict[str, str], api_base: str, api_key: str) -> None:
         from openai import OpenAI
+        import httpx
         import instructor
         self._model_map = model_map
-        self._raw = OpenAI(base_url=api_base, api_key=api_key)
+        self._raw = OpenAI(
+            base_url=api_base, api_key=api_key,
+            timeout=httpx.Timeout(connect=15.0, read=120.0, write=30.0, pool=10.0),
+            max_retries=2,
+        )
         self._structured = instructor.from_openai(self._raw)
 
     def complete(self, prompt: str, tier: str = "tier2") -> str:

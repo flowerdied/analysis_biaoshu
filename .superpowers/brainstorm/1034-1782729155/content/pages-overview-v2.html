@@ -1,0 +1,114 @@
+<h2>核心页面布局 V2 — 新增维度管理</h2>
+<p class="subtitle">三个主区域：任务历史 | 维度规则库（可新增）| 分析报告详情</p>
+
+<div class="split">
+  <div class="mockup" style="flex:1.2;">
+    <div class="mockup-header">📊 仪表盘 Dashboard</div>
+    <div class="mockup-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div style="font-weight:700;font-size:14px;">标书分析工作台</div>
+        <div class="mock-button" style="font-size:12px;">+ 新建分析</div>
+      </div>
+      <hr style="margin:0 0 10px 0;border-color:#e5e7eb;">
+      <div style="font-size:12px;font-weight:600;color:#6b7280;margin-bottom:6px;">📋 分析历史</div>
+      <div style="border:1px solid #e5e7eb;border-radius:8px;padding:8px;margin-bottom:6px;">
+        <div style="font-weight:600;font-size:12px;">江西同益高分子产业园装修工程</div>
+        <div style="font-size:10px;color:#6b7280;">📅 2026-06-29 📄 300页 ✅ 10/11</div>
+      </div>
+      <div style="border:1px solid #e5e7eb;border-radius:8px;padding:8px;margin-bottom:6px;">
+        <div style="font-weight:600;font-size:12px;">XX信息系统招标文件</div>
+        <div style="font-size:10px;color:#6b7280;">📅 2026-06-28 📄 120页 ✅ 9/11</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mockup" style="flex:1.2;">
+    <div class="mockup-header">🗂️ 维度规则库 Dimension Library</div>
+    <div class="mockup-body" style="max-height:320px;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <span style="font-weight:700;font-size:13px;">管理维度规则</span>
+        <div class="mock-button" style="font-size:11px;background:#2563eb;color:#fff;">+ 新增维度</div>
+      </div>
+      <hr style="margin:0 0 10px 0;border-color:#e5e7eb;">
+      <div style="border:1px solid #e5e7eb;border-radius:6px;padding:8px;margin-bottom:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:600;font-size:12px;">D1 投标资格</span>
+          <span style="font-size:10px;color:#6b7280;">种子 · 实质性</span>
+        </div>
+        <div style="font-size:10px;color:#6b7280;margin-top:2px;">关键词: 资质证书, 建造师, 业绩证明</div>
+        <div style="font-size:10px;color:#6b7280;">定位: 投标人须知, 资格要求</div>
+      </div>
+      <div style="border:1px solid #e5e7eb;border-radius:6px;padding:8px;margin-bottom:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:600;font-size:12px;">D2 最高限价</span>
+          <span style="font-size:10px;color:#6b7280;">种子 · 实质性</span>
+        </div>
+        <div style="font-size:10px;color:#6b7280;margin-top:2px;">关键词: 最高限价, 拦标价, 控制价</div>
+        <div style="font-size:10px;color:#6b7280;">定位: 投标人须知, 价格说明</div>
+      </div>
+      <div style="border:1px solid #e5e7eb;border-radius:6px;padding:8px;margin-bottom:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:600;font-size:12px;">D8 投标保证金</span>
+          <span style="font-size:10px;color:#6b7280;">种子 · 实质性</span>
+        </div>
+        <div style="font-size:10px;color:#6b7280;margin-top:2px;">关键词: 保证金, 担保, 保函</div>
+        <div style="font-size:10px;color:#6b7280;">定位: 投标人须知</div>
+      </div>
+      <div style="border:2px dashed #3b82f6;border-radius:6px;padding:8px;margin-bottom:6px;background:#eff6ff;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:600;font-size:12px;color:#2563eb;">D12 绿色施工要求</span>
+          <span style="font-size:10px;color:#2563eb;">用户新增 · 评分项</span>
+        </div>
+        <div style="font-size:10px;color:#6b7280;margin-top:2px;">关键词: 环保, 绿色建筑, 节能减排</div>
+        <div style="font-size:10px;color:#6b7280;">定位: 技术规范, 合同条款</div>
+        <div style="margin-top:4px;display:flex;gap:4px;">
+          <span style="font-size:10px;color:#dc2626;cursor:pointer;">🗑 删除</span>
+          <span style="font-size:10px;color:#2563eb;cursor:pointer;">✏️ 编辑</span>
+        </div>
+      </div>
+      <div class="mock-button" style="width:100%;font-size:11px;margin-top:4px;text-align:center;border-style:dashed;">+ 新增自定义维度</div>
+    </div>
+  </div>
+</div>
+
+<div style="margin-top:16px;">
+  <div class="mockup">
+    <div class="mockup-header">➕ 新增/编辑维度的弹窗</div>
+    <div class="mockup-body" style="max-width:480px;margin:0 auto;">
+      <div style="font-weight:700;font-size:14px;margin-bottom:12px;">新建维度规则</div>
+      <div style="font-size:11px;color:#6b7280;margin-bottom:10px;">新增后该维度将在所有后续分析中自动启用</div>
+      <div style="margin-bottom:8px;">
+        <div class="label">维度名称 *</div>
+        <div class="mock-input" placeholder="例如：绿色施工要求" style="width:100%;box-sizing:border-box;"></div>
+      </div>
+      <div style="margin-bottom:8px;">
+        <div class="label">类别 *</div>
+        <select style="width:100%;padding:6px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;">
+          <option>资格</option><option>商务</option><option>技术</option><option>法律</option><option>价格</option>
+        </select>
+      </div>
+      <div style="margin-bottom:8px;">
+        <div class="label">要求类型 *</div>
+        <select style="width:100%;padding:6px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;">
+          <option>实质性（不满足=废标）</option><option>评分项（影响得分）</option><option>信息性（供参考）</option>
+        </select>
+      </div>
+      <div style="margin-bottom:8px;">
+        <div class="label">触发关键词（逗号分隔）*</div>
+        <div class="mock-input" placeholder="环保, 绿色建筑, 节能减排, 碳排放" style="width:100%;box-sizing:border-box;"></div>
+      </div>
+      <div style="margin-bottom:8px;">
+        <div class="label">文档中位置提示（章节名，逗号分隔）</div>
+        <div class="mock-input" placeholder="技术规范, 合同条款, 投标人须知" style="width:100%;box-sizing:border-box;"></div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <div class="label">详细说明</div>
+        <textarea style="width:100%;padding:6px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:60px;box-sizing:border-box;" placeholder="描述该维度的具体要求..."></textarea>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <div class="mock-button" style="font-size:12px;">取消</div>
+        <div class="mock-button" style="font-size:12px;background:#2563eb;color:#fff;">保存维度</div>
+      </div>
+    </div>
+  </div>
+</div>

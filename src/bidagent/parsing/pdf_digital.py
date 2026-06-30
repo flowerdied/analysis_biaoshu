@@ -49,6 +49,9 @@ def parse_digital_pdf(path: str, doc_id: str) -> list[Chunk]:
             meta = pg.get("metadata") or {}
             # pymupdf4llm 使用 'page_number'(1-based);兼容 'page' 字段
             page_no = meta.get("page_number") or meta.get("page") or idx
+            # 防御：确保 page_no 始终 >= 1（0-based API 或异常元数据时兜底到 idx）
+            if not isinstance(page_no, int) or page_no < 1:
+                page_no = idx
         else:
             text = str(pg)
             page_no = idx

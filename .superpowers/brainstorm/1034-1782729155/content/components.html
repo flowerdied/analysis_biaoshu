@@ -1,0 +1,99 @@
+<h2>React 组件树 & 数据流</h2>
+<p class="subtitle">两个页面 · 五组 hooks · 单向数据流</p>
+
+<div class="split">
+  <!-- Left: Component Tree -->
+  <div style="flex:1;">
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px;">
+      <h3 style="font-size:13px;margin:0 0 10px 0;">🧩 组件树</h3>
+<pre style="font-size:9px;line-height:1.6;color:#374151;margin:0;background:#fff;padding:8px;border-radius:4px;overflow-x:auto;">
+AppShell (侧边栏导航 + 布局)
+├── Dashboard          — 路由 /
+│   ├── UploadDialog   — 上传文件弹窗
+│   ├── TaskList        — 历史分析列表
+│   │   └── TaskCard[]  — 单项任务卡片
+│   └── DimensionLibrary — 维度规则库
+│       ├── DimensionCard[]  — 维度条目
+│       └── DimensionDialog  — 新增/编辑弹窗
+│
+└── AnalysisDetail     — 路由 /analysis/:id
+    ├── ProgressPanel   — 实时进度（分析中显示）
+    ├── ReportSummary   — 6项统计摘要
+    ├── HitDimensionList — ✅ 已命中维度
+    │   └── HitDimensionCard[]
+    ├── WrongDimensionList — ❌ 已标记错误
+    │   └── WrongDimensionCard[]
+    ├── MissedDimensionList — ⚠️ 遗漏补充
+    │   └── MissedDimensionForm[]
+    └── FeedbackSubmitBar — 提交反馈（底部固定栏）
+</pre>
+    </div>
+  </div>
+
+  <!-- Right: Hooks + Data Flow -->
+  <div style="flex:1;">
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px;margin-bottom:12px;">
+      <h3 style="font-size:13px;margin:0 0 10px 0;">🪝 自定义 Hooks</h3>
+      <table style="width:100%;font-size:10px;border-collapse:collapse;">
+        <tr style="border-bottom:1px solid #e5e7eb;">
+          <th style="text-align:left;padding:4px 6px;color:#6b7280;">Hook</th>
+          <th style="text-align:left;padding:4px 6px;color:#6b7280;">职责</th>
+        </tr>
+        <tr style="border-bottom:1px solid #e5e7eb;">
+          <td style="padding:4px 6px;font-weight:600;">useSSE(taskId)</td>
+          <td style="padding:4px 6px;">连接 EventSource，返回 {stage, percent, message, isComplete}</td>
+        </tr>
+        <tr style="border-bottom:1px solid #e5e7eb;">
+          <td style="padding:4px 6px;font-weight:600;">useAnalysis(taskId)</td>
+          <td style="padding:4px 6px;">获取报告+提交反馈。基于 React Query</td>
+        </tr>
+        <tr style="border-bottom:1px solid #e5e7eb;">
+          <td style="padding:4px 6px;font-weight:600;">useDimensions()</td>
+          <td style="padding:4px 6px;">CRUD 维度规则库</td>
+        </tr>
+        <tr style="border-bottom:1px solid #e5e7eb;">
+          <td style="padding:4px 6px;font-weight:600;">useTasks()</td>
+          <td style="padding:4px 6px;">历史任务列表+搜索+分页</td>
+        </tr>
+        <tr>
+          <td style="padding:4px 6px;font-weight:600;">useUpload()</td>
+          <td style="padding:4px 6px;">文件上传+异步启动分析</td>
+        </tr>
+      </table>
+    </div>
+
+    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:14px;">
+      <h3 style="font-size:13px;margin:0 0 10px 0;">📊 数据流</h3>
+<pre style="font-size:9px;line-height:1.6;color:#374151;margin:0;background:#fff;padding:8px;border-radius:4px;overflow-x:auto;">
+┌─ 上传 ─────────────────────────────────┐
+│ UploadDialog → useUpload()              │
+│   → POST /api/analysis (multipart)      │
+│   → 返回 task_id                        │
+│   → navigate(/analysis/:task_id)        │
+└─────────────────────────────────────────┘
+
+┌─ 分析进度 ──────────────────────────────┐
+│ ProgressPanel ← useSSE(taskId)          │
+│   → GET /api/analysis/:id/sse           │
+│   → EventSource 消费事件                 │
+│   → complete 后触发 useAnalysis 刷新     │
+└─────────────────────────────────────────┘
+
+┌─ 报告浏览 ──────────────────────────────┐
+│ AnalysisDetail ← useAnalysis(taskId)    │
+│   → GET /api/analysis/:id               │
+│   → 渲染三层维度卡片                      │
+└─────────────────────────────────────────┘
+
+┌─ 反馈提交 ──────────────────────────────┐
+│ FeedbackSubmitBar                       │
+│   → 收集 wrong[] + missed[]             │
+│   → POST /api/analysis/:id/feedback     │
+│   → 返回 candidate patterns             │
+│   → 用户审核 → approve/reject           │
+│   → 更新 SQLite / ChromaDB             │
+└─────────────────────────────────────────┘
+</pre>
+    </div>
+  </div>
+</div>

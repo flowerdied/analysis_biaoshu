@@ -1,8 +1,9 @@
 """Excel (.xlsx) parser.
 
-xlsx has no page concept, so page_start/page_end are set to 0 ("unknown page")
-and the sheet name (stored in section_path) is used as the primary locator.
-table_type is guessed from the sheet name (评分/资格/报价) for dimension routing.
+xlsx has no page concept, so page_start/page_end use sequential numbering
+across sheets (1, 2, 3...) and the sheet name (stored in section_path) is
+used as the primary locator. table_type is guessed from the sheet name
+(评分/资格/报价) for dimension routing.
 
 Known limitations:
 - OOXML `.xlsx` only (legacy binary `.xls` is rejected up-front, since openpyxl
@@ -50,6 +51,7 @@ def parse_xlsx(path: str, doc_id: str) -> list[Chunk]:
 
     wb = load_workbook(path, data_only=True)
     chunks: list[Chunk] = []
+    seq = 0
     for si, ws in enumerate(wb.worksheets, start=1):
         rows = []
         empty_streak = 0
@@ -64,10 +66,11 @@ def parse_xlsx(path: str, doc_id: str) -> list[Chunk]:
             rows.append("| " + " | ".join(cells) + " |")
         if not rows:
             continue
+        seq += 1
         chunks.append(Chunk(
             id=f"{doc_id}-sheet{si}",
             doc_id=doc_id,
-            page_start=0, page_end=0,  # xlsx 无页码,以 sheet 名定位
+            page_start=seq, page_end=seq,  # xlsx 无页码，用表格序号定位
             section_path=ws.title,
             content="\n".join(rows),
             chunk_type="table",

@@ -16,6 +16,20 @@ def _get_services(request: Request):
     return request.app.state.task_store, request.app.state.sse_manager, request.app.state.pipeline_service
 
 
+@router.get("/api/health/llm")
+async def health_llm(request: Request):
+    """诊断端点：检查 LLM 是否可用。"""
+    llm = request.app.state.llm
+    if llm is None:
+        return {"llm_available": False, "message": "LLM 未配置，请设置 BIDAGENT_API_KEY 环境变量"}
+    # 尝试一次简单的 complete 调用来验证连通性
+    try:
+        result = llm.complete("回复'OK'，不要任何其他内容。", tier="tier1")
+        return {"llm_available": True, "message": "LLM 连接正常", "test_response": result[:100]}
+    except Exception as e:
+        return {"llm_available": False, "message": f"LLM 连接失败: {str(e)[:200]}"}
+
+
 @router.post("/api/analysis", status_code=202)
 async def create_analysis(
     request: Request,
@@ -63,10 +77,10 @@ async def get_analysis(task_id: str, request: Request) -> TaskInfo:
 @router.post("/api/analysis/{task_id}/feedback")
 async def submit_feedback(task_id: str, feedback: FeedbackRequest, request: Request) -> PatternsResponse:
     _, _, pipeline_svc = _get_services(request)
-    patterns = pipeline_svc.apply_feedback(task_id, feedback)
+    patterns, extraction_status = pipeline_svc.apply_feedback(task_id, feedback)
     request.app.state._pending_patterns = getattr(request.app.state, '_pending_patterns', {})
     request.app.state._pending_patterns[task_id] = patterns
-    return PatternsResponse(patterns=patterns)
+    return PatternsResponse(patterns=patterns, extraction_status=extraction_status)
 
 
 @router.get("/api/analysis/{task_id}/patterns")

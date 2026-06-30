@@ -2,8 +2,8 @@
 
 Mirrors xlsx_parser.parse_xlsx output shape exactly: one table chunk per
 non-empty sheet, markdown "| a | b |" rows, table_type guessed from the
-sheet name, page_start/page_end = 0 (.xls has no page concept — the sheet
-name in section_path is the locator), and a 50-empty-row tail cap.
+sheet name, page_start/page_end use sequential numbering (the sheet
+name in section_path is the primary locator), and a 50-empty-row tail cap.
 """
 import xlrd
 
@@ -14,6 +14,7 @@ from bidagent.parsing.xlsx_parser import _guess_table_type
 def parse_xls(path: str, doc_id: str) -> list[Chunk]:
     book = xlrd.open_workbook(path)
     chunks: list[Chunk] = []
+    seq = 0
     for si in range(book.nsheets):
         ws = book.sheet_by_index(si)
         rows = []
@@ -29,10 +30,11 @@ def parse_xls(path: str, doc_id: str) -> list[Chunk]:
             rows.append("| " + " | ".join(cells) + " |")
         if not rows:
             continue
+        seq += 1
         chunks.append(Chunk(
             id=f"{doc_id}-sheet{si + 1}",
             doc_id=doc_id,
-            page_start=0, page_end=0,           # xls 无页码,以 sheet 名定位
+            page_start=seq, page_end=seq,  # xls 无页码，用表格序号定位
             section_path=ws.name,
             content="\n".join(rows),
             chunk_type="table",

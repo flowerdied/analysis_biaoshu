@@ -15,6 +15,7 @@ class Evidence(BaseModel):
     page: int
     verbatim_quote: str
     chunk_id: str
+    section_path: str = ""
 
 class DimensionFinding(BaseModel):
     dimension_id: str
@@ -40,6 +41,7 @@ class Report(BaseModel):
     conflicts: list[Conflict]
     summary: str = ""
     hidden_dimensions: list[DimensionFinding] = Field(default_factory=list)
+    experiences_used: list[str] = Field(default_factory=list)
 
 class Feedback(BaseModel):
     doc_id: str
@@ -81,3 +83,41 @@ class RegulationRule(BaseModel):
     suggestion: str = ""                      # 建议应对措施
     requirement_type: Literal["实质性", "评分项", "信息性"] = "实质性"
     grade: Literal["法律强制", "行政法规", "行业惯例", "风险提示"] = "法律强制"
+
+
+class EnterpriseCapability(BaseModel):
+    """企业自身能力条目(从企业资质文件中提取)。"""
+    type: Literal["资质", "人员", "业绩", "财务", "其他"]
+    name: str                                    # 资质名称/人员岗位/业绩项目名
+    detail: str = ""                             # 具体信息:等级/数量/金额/时间
+    source_file: str = ""                        # 来源文件路径
+    chunk_id: str = ""                           # 来源 chunk_id
+    valid_until: str | None = None               # 有效期(资质/证书)
+
+
+class AuditMatch(BaseModel):
+    """标书一条要求 vs 企业能力的匹配结果。"""
+    requirement_id: str                          # 对应标书维度 id(D1/D2/…)
+    requirement_text: str                        # 标书要求摘要
+    requirement_type: Literal["实质性", "评分项", "信息性"]
+    matched: bool                                # 是否有匹配的企业能力
+    level: Literal["满足", "部分满足", "不满足", "不确定"] = "不确定"
+    matched_capability: EnterpriseCapability | None = None  # 最佳匹配的企业能力
+    gap: str = ""                                # 差距描述(不满足/部分满足时)
+    score: float = 0.0                           # 满足度评分(0~1;实质性=0或1)
+    risk_flag: Literal["废标风险", "失分风险", "正常"] = "正常"
+
+
+class AuditReport(BaseModel):
+    """自资质审查报告。"""
+    tender_doc_id: str                           # 对应标书 id
+    enterprise_doc_ids: list[str] = Field(default_factory=list)
+    capabilities: list[EnterpriseCapability] = Field(default_factory=list)
+    matches: list[AuditMatch] = Field(default_factory=list)
+    # 打分汇总
+    fatal_count: int = 0                         # 实质性不满足项数(任一=废标)
+    partial_count: int = 0                       # 部分满足项数
+    satisfied_count: int = 0                     # 完全满足项数
+    total_score: float = 0.0                     # 评分项加权总分
+    max_score: float = 0.0                       # 评分项满分
+    qa_advice: str = ""                          # LLM 生成的答疑建议(追加到末尾)

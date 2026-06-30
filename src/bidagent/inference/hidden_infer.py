@@ -1,11 +1,17 @@
-"""推理引擎:从显式维度 + 法规库 + 经验库推断隐藏应标要求。
+"""推理引擎：从显式维度 + 法规库 + 经验库推断隐藏应标要求。
 
-不做独立 LLM 调用 —— 纯规则触发 + RAG。每条结果 grounded 到法条/案例编号。
+路径 1 — 法规触发：纯规则匹配（确定性），每条 grounded 到法条编号。
+路径 2 — 经验判断：LLM 阅读当前报告摘要 + 全量经验库，全局判断哪些经验对本文档最重要。
 """
+
+import json
 import logging
+import re
+
 from bidagent.models import DimensionFinding, RegulationRule, Report, Evidence
 from bidagent.regulations.regulation_lib import find_triggered_rules
 from bidagent.memory.vector_store import ExperienceStore
+from bidagent.llm.client import LLMClient
 
 logger = logging.getLogger(__name__)
 
@@ -13,19 +19,14 @@ logger = logging.getLogger(__name__)
 def infer_hidden_requirements(
     report: Report,
     regulations: list[RegulationRule],
+    llm: LLMClient | None = None,
     experience_store: ExperienceStore | None = None,
 ) -> list[DimensionFinding]:
-    """审计后独立阶段:规则触发 + 经验库 RAG → 隐藏应标要求清单。
-
-    每条结果:
-      - hidden=True
-      - evidence[0].chunk_id = 法规id 或经验文本片段(用于溯源)
-      - confidence = 0.95(法律强制) / 0.7(行政法规) / 0.5(其他)
-    """
+    """审计后独立阶段：规则触发 + 经验 LLM 全局判断 → 隐藏应标要求清单。"""
     hidden: list[DimensionFinding] = []
     found_dims = [d for d in report.dimensions if d.found]
 
-    # ---- 路径 1: 法规触发 ----
+    # ---- 路径 1: 法规触发（纯规则，不经过 LLM） ----
     triggered = find_triggered_rules(found_dims, regulations)
     for rule in triggered:
         if _already_covered(rule.implied_requirement, found_dims):
@@ -34,31 +35,109 @@ def infer_hidden_requirements(
     if triggered:
         logger.info("法规触发 %d 条规则 → %d 条隐藏要求", len(triggered), len(hidden))
 
-    # ---- 路径 2: 经验库 RAG ----
-    if experience_store is not None:
+    # ---- 路径 2: LLM 全局判断经验重要度 ----
+    if experience_store is not None and experience_store.count() > 0:
         try:
-            for dim in found_dims:
-                query = f"{dim.dimension_name}: {dim.value}"
-                cases = experience_store.query_experience(query, k=2)
-                for case in cases:
-                    if _suggests_risk(case):
-                        hidden.append(_case_to_finding(case, dim.dimension_name))
+            experiences = experience_store.get_all_experiences()
+            if experiences:
+                selected = _llm_select_important_experiences(report, experiences, llm)
+                for exp_text, reason in selected:
+                    hidden.append(_experience_to_finding(exp_text, reason))
+                if selected:
+                    logger.info("LLM 从 %d 条经验中选定 %d 条重要经验", len(experiences), len(selected))
         except Exception:
-            logger.warning("经验库 RAG 查询异常(已忽略)", exc_info=True)
+            logger.warning("经验 LLM 判断失败(已忽略)", exc_info=True)
 
     return hidden
 
 
+def _build_report_summary(report: Report) -> str:
+    """构建报告摘要，供 LLM 判断经验重要度。"""
+    hit_lines = []
+    for d in report.dimensions:
+        if d.found and d.confidence >= 0.3:
+            val = d.value[:80] if d.value else "(无内容)"
+            hit_lines.append(f"- [{d.dimension_id}] {d.dimension_name}({d.requirement_type}): {val}")
+    hit_text = "\n".join(hit_lines[:30]) if hit_lines else "(无命中维度)"
+
+    missing_text = ", ".join(report.missing_dimensions) if report.missing_dimensions else "(无遗漏)"
+
+    conflict_text = ""
+    if report.conflicts:
+        conflict_lines = [
+            f"- {c.dimension_id}: {c.description[:80]}" for c in report.conflicts[:5]
+        ]
+        conflict_text = "\n".join(conflict_lines)
+    else:
+        conflict_text = "(无冲突)"
+
+    return (
+        f"【当前标书分析结果】\n"
+        f"已命中维度:\n{hit_text}\n\n"
+        f"系统检测的遗漏维度: {missing_text}\n\n"
+        f"冲突（同一维度多处不一致）:\n{conflict_text}"
+    )
+
+
+def _llm_select_important_experiences(
+    report: Report, experiences: list[str], llm: LLMClient | None
+) -> list[tuple[str, str]]:
+    """让 LLM 阅读当前报告和全部经验，选出对本文档最重要的几条。
+
+    返回 [(经验文本, 重要性理由), ...]
+    """
+    if llm is None:
+        return []
+
+    # 经验太多时截断（保留最近 30 条，避免超 token 限制）
+    exp_list = experiences[-30:]
+    exp_text = "\n".join(f"{i+1}. {t}" for i, t in enumerate(exp_list))
+
+    summary = _build_report_summary(report)
+
+    prompt = (
+        "你是标书分析专家。下面是一份标书的分析结果和系统的历史分析经验库。\n"
+        "请从经验库中选出对【当前这份标书】最重要的 3~5 条经验（宁缺毋滥，无相关的可以少选或不选）。\n\n"
+        f"{summary}\n\n"
+        f"【历史经验库】（共 {len(exp_list)} 条）\n{exp_text}\n\n"
+        "请以 JSON 数组格式输出选中的经验，每个元素包含经验编号和重要性理由：\n"
+        '[{"index": 编号, "reason": "为什么这条经验对当前标书重要（≤40字）"}]\n'
+        "不要选编号。若无相关经验，输出空数组 []。"
+    )
+
+    try:
+        text = llm.complete(prompt, tier="tier2")
+    except Exception as e:
+        logger.warning("LLM 经验选择调用失败: %s", e)
+        return []
+
+    # 解析 LLM 返回的 JSON
+    try:
+        m = re.search(r'```(?:json)?\s*(\[.*?\])\s*```', text, re.DOTALL)
+        data = json.loads(m.group(1) if m else text)
+    except (json.JSONDecodeError, TypeError):
+        logger.warning("LLM 经验选择输出无法解析为 JSON: %s", text[:300])
+        return []
+
+    if not isinstance(data, list):
+        return []
+
+    result: list[tuple[str, str]] = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        idx = item.get("index", item.get("idx", 0))
+        reason = item.get("reason", "")
+        if isinstance(idx, int) and 1 <= idx <= len(exp_list):
+            result.append((exp_list[idx - 1], reason))
+    return result
+
+
 def _bigrams(text: str) -> set[str]:
-    """2-gram 滑动窗口,用于中文语义重叠判定(比单字重叠判别力强得多)。"""
     return {text[i:i+2] for i in range(len(text)-1)}
 
-def _already_covered(requirement: str, found_dims: list[DimensionFinding]) -> bool:
-    """检查隐含要求是否已被显式维度覆盖(避免重复)。
 
-    用 bigram 重叠率判定 —— 中文单字重叠(如'的''应''投标')太容易≥40%导致假"已覆盖",
-    bigram 的判别力强得多:只有真正讨论同一事项时才会有高 bigram 重叠。
-    """
+def _already_covered(requirement: str, found_dims: list[DimensionFinding]) -> bool:
     req_bi = _bigrams(requirement)
     if not req_bi:
         return False
@@ -66,7 +145,7 @@ def _already_covered(requirement: str, found_dims: list[DimensionFinding]) -> bo
         dim_text = dim.value + " " + " ".join(e.verbatim_quote for e in dim.evidence)
         dim_bi = _bigrams(dim_text)
         overlap = len(req_bi & dim_bi) / len(req_bi)
-        if overlap > 0.12:  # 12% bigram 重叠 → 语义已覆盖
+        if overlap > 0.12:
             return True
     return False
 
@@ -95,23 +174,19 @@ def _regulation_to_finding(rule: RegulationRule) -> DimensionFinding:
     )
 
 
-def _suggests_risk(case_text: str) -> bool:
-    """简单启发式:经验文本中出现风险关键词则视为需提示的风险。"""
-    risk_kw = {"废标", "否决", "处罚", "罚款", "无效", "不予受理", "驳回", "取消资格",
-               "弄虚", "串通", "围标", "挂靠", "遗漏", "退回"}
-    return any(kw in case_text for kw in risk_kw)
-
-
-def _case_to_finding(case_text: str, dim_name: str) -> DimensionFinding:
-    snippet = case_text[:300]
+def _experience_to_finding(exp_text: str, reason: str) -> DimensionFinding:
+    """将 LLM 选中的重要经验转为隐藏应标要求。"""
+    snippet = exp_text[:200]
     return DimensionFinding(
         dimension_id=f"H_exp_{hash(snippet) % 99999:05d}",
-        dimension_name=f"[风险提示] 历史案例({dim_name})",
-        category="法律",
+        dimension_name=f"[经验提示] {snippet[:40]}...",
+        category="经验",
         found=True,
-        value=f"历史案例/经验提示: {snippet}",
+        value=reason,
+        suggestion=snippet,
         requirement_type="信息性",
         evidence=[Evidence(page=0, verbatim_quote=snippet, chunk_id="experience")],
         hidden=True,
-        confidence=0.5,
+        confidence=0.7,
+        risk_flag="失分风险",
     )

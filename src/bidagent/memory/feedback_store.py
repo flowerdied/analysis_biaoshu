@@ -76,6 +76,18 @@ def extract_candidate_patterns(feedback: Feedback, llm: LLMClient) -> list[Candi
         f"原始反馈: {feedback.raw}\n"
     )
 
+    # 查经验库：将历史相似反馈经验注入 prompt
+    try:
+        from bidagent.memory.vector_store import ExperienceStore
+        from bidagent.config import VECTOR_DIR
+        exp_store = ExperienceStore(VECTOR_DIR)
+        query = f"{missed} {wrong} {feedback.raw[:200]}"
+        tips = exp_store.query_experience(query, k=3)
+        if tips:
+            prompt += "\n\n【历史相似反馈的经验】\n" + "\n".join(f"- {t}" for t in tips)
+    except Exception:
+        logger.debug("经验库查询失败(已忽略)", exc_info=True)
+
     # 路径 1：结构化提取（instructor / tool-calling）
     try:
         result = llm.extract(prompt, PatternList, tier="tier3")

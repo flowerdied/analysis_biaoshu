@@ -49,31 +49,53 @@ def parse_xlsx(path: str, doc_id: str) -> list[Chunk]:
             "convert to .xlsx first (e.g. LibreOffice: soffice --convert-to xlsx)"
         )
 
-    wb = load_workbook(path, data_only=True)
+    # 常见 XLSX 失败：外部链接、密码保护、特殊格式导致的异常。
+    # 先用标准模式，失败则降级到只读模式（read_only 不解析外部链接，更宽容）。
+    try:
+        wb = load_workbook(path, data_only=True)
+    except Exception:
+        wb = load_workbook(path, data_only=True, read_only=True)
+    # 按字符数分批（而非固定行数），保证每个 chunk 塞进 LLM prompt 后不超上下文窗口。
+    # 表格 chunk 在 chunker 中不会被切分（保持表结构），所以这里必须控制单 chunk 大小。
+    # DeepSeek 上下文 ~128K tokens，中文约 1 char ≈ 2 tokens，留 prompt 模板余量后设 ~20K chars。
+    _BATCH_MAX_CHARS = 20_000
+
+    def _flush_batch(batch_rows: list[str], batch_seq: int, sheet_name: str, table_type: str | None) -> Chunk:
+        return Chunk(
+            id=f"{doc_id}-sheet{si}-b{batch_seq}",
+            doc_id=doc_id,
+            page_start=batch_seq, page_end=batch_seq,
+            section_path=sheet_name,
+            content="\n".join(batch_rows),
+            chunk_type="table",
+            table_type=table_type,
+        )
+
     chunks: list[Chunk] = []
     seq = 0
     for si, ws in enumerate(wb.worksheets, start=1):
-        rows = []
+        ttype = _guess_table_type(ws.title)
+        batch_rows: list[str] = []
+        batch_seq = 0
         empty_streak = 0
         for row in ws.iter_rows(values_only=True):
             cells = ["" if c is None else str(c) for c in row]
             if not any(cell.strip() for cell in cells):
                 empty_streak += 1
                 if empty_streak >= 50:
-                    break  # avoid walking thousands of trailing empty rows in tender templates
+                    break  # avoid walking thousands of trailing empty rows
                 continue
             empty_streak = 0
-            rows.append("| " + " | ".join(cells) + " |")
-        if not rows:
-            continue
-        seq += 1
-        chunks.append(Chunk(
-            id=f"{doc_id}-sheet{si}",
-            doc_id=doc_id,
-            page_start=seq, page_end=seq,  # xlsx 无页码，用表格序号定位
-            section_path=ws.title,
-            content="\n".join(rows),
-            chunk_type="table",
-            table_type=_guess_table_type(ws.title),
-        ))
+            batch_rows.append("| " + " | ".join(cells) + " |")
+            # 按字符数检查：当前批次内容总长超过阈值则 flush
+            if sum(len(r) for r in batch_rows) >= _BATCH_MAX_CHARS:
+                batch_seq += 1
+                seq += 1
+                chunks.append(_flush_batch(batch_rows, seq, ws.title, ttype))
+                batch_rows = []
+        # flush remaining rows
+        if batch_rows:
+            batch_seq += 1
+            seq += 1
+            chunks.append(_flush_batch(batch_rows, seq, ws.title, ttype))
     return chunks

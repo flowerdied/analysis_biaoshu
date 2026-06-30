@@ -7,6 +7,7 @@ import ProgressPanel from '@/components/analysis/ProgressPanel';
 import ReportSummary from '@/components/analysis/ReportSummary';
 import HitDimensionCard from '@/components/analysis/HitDimensionCard';
 import HiddenRequirementCard from '@/components/analysis/HiddenRequirementCard';
+import ExperiencePanel from '@/components/analysis/ExperiencePanel';
 import WrongDimensionCard from '@/components/feedback/WrongDimensionCard';
 import MissedDimensionForm from '@/components/feedback/MissedDimensionForm';
 import { submitFeedback, approvePatterns } from '@/api/client';
@@ -37,6 +38,8 @@ export default function AnalysisDetail() {
   const [patterns, setPatterns] = useState<CandidatePattern[]>([]);
   const [extractionStatus, setExtractionStatus] = useState<'ok' | 'llm_unavailable' | 'no_patterns'>('ok');
   const [submitting, setSubmitting] = useState(false);
+  const [hitExpanded, setHitExpanded] = useState(true);
+  const [hiddenExpanded, setHiddenExpanded] = useState(true);
 
   const handleMarkWrong = (dim: DimensionFinding) => {
     setWrongDims(prev => [...prev, { dim, reason: '' }]);
@@ -102,31 +105,45 @@ export default function AnalysisDetail() {
         conflicts={task.report?.conflicts?.length || 0}
       />
 
+      <ExperiencePanel experiences={task.report?.experiences_used || []} />
+
       {/* ✅ Hit dimensions */}
       <div className="mt-6">
-        <h3 className="font-semibold text-sm text-gray-700 mb-3">
+        <h3
+          className="font-semibold text-sm text-gray-700 mb-3 cursor-pointer select-none flex items-center gap-1.5 hover:text-gray-900"
+          onClick={() => setHitExpanded(!hitExpanded)}
+        >
+          <span className="text-xs">{hitExpanded ? '▼' : '▶'}</span>
           ✅ 已命中维度 <span className="text-gray-400 font-normal ml-1">（共 {hitDims.length} 项）</span>
         </h3>
-        <div className="space-y-3">
-          {hitDims.map(dim => (
-            <HitDimensionCard key={dim.dimension_id} dim={dim}
-              onMarkWrong={wrongDims.some(w => w.dim.dimension_id === dim.dimension_id) ? undefined : handleMarkWrong}
-            />
-          ))}
-        </div>
+        {hitExpanded && (
+          <div className="space-y-3">
+            {hitDims.map(dim => (
+              <HitDimensionCard key={dim.dimension_id} dim={dim}
+                onMarkWrong={wrongDims.some(w => w.dim.dimension_id === dim.dimension_id) ? undefined : handleMarkWrong}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* ⚖️ Hidden requirements */}
       {task.report?.hidden_dimensions && task.report.hidden_dimensions.length > 0 && (
         <div className="mt-6">
-          <h3 className="font-semibold text-sm text-gray-700 mb-3">
+          <h3
+            className="font-semibold text-sm text-gray-700 mb-3 cursor-pointer select-none flex items-center gap-1.5 hover:text-gray-900"
+            onClick={() => setHiddenExpanded(!hiddenExpanded)}
+          >
+            <span className="text-xs">{hiddenExpanded ? '▼' : '▶'}</span>
             ⚖️ 隐藏应标要求 <span className="text-gray-400 font-normal ml-1">（共 {task.report.hidden_dimensions.length} 项）</span>
           </h3>
-          <div className="space-y-3">
-            {task.report.hidden_dimensions.map(item => (
-              <HiddenRequirementCard key={item.dimension_id} item={item} />
-            ))}
-          </div>
+          {hiddenExpanded && (
+            <div className="space-y-3">
+              {task.report.hidden_dimensions.map(item => (
+                <HiddenRequirementCard key={item.dimension_id} item={item} />
+              ))}
+            </div>
+          )}
         </div>
       )}
 

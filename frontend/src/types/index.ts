@@ -2,6 +2,7 @@ export interface Evidence {
   page: number;
   verbatim_quote: string;
   chunk_id: string;
+  section_path?: string;
 }
 
 export interface DimensionFinding {
@@ -43,6 +44,7 @@ export interface Report {
   missing_dimensions: string[];
   conflicts: Conflict[];
   hidden_dimensions: HiddenRequirement[];
+  experiences_used: string[];
   summary: string;
 }
 

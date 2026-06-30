@@ -94,6 +94,25 @@ class PipelineService:
             for i, p in enumerate(patterns)
         ]
         status = "ok" if result else "no_patterns"
+
+        # 经验合成：LLM 从反馈中总结可复用经验 → 写入向量库
+        try:
+            from bidagent.memory.experience_synthesizer import synthesize_from_feedback
+            from bidagent.memory.vector_store import ExperienceStore
+            from bidagent.config import VECTOR_DIR
+
+            experiences = synthesize_from_feedback(fb, patterns, self.llm)
+            if experiences:
+                exp_store = ExperienceStore(VECTOR_DIR)
+                for exp in experiences:
+                    exp_store.add_experience(
+                        exp,
+                        {"source": "post-feedback", "task_id": task_id}
+                    )
+                logger.info("反馈经验已写入向量库: %d 条", len(experiences))
+        except Exception:
+            logger.warning("反馈经验合成失败(已忽略)", exc_info=True)
+
         return result, status
 
     def approve_pattern(self, pattern: CandidatePatternResponse, approved: bool):

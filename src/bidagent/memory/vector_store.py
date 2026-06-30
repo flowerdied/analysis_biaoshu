@@ -20,3 +20,13 @@ class ExperienceStore:
             return []
         res = self._col.query(query_texts=[query], n_results=min(k, self._col.count()))
         return (res.get("documents") or [[]])[0]
+
+    def get_all_experiences(self) -> list[str]:
+        """返回向量库中所有经验文本（用于 LLM 全局判断重要度）。"""
+        if self._col.count() == 0:
+            return []
+        res = self._col.get()
+        return res.get("documents") or []
+
+    def count(self) -> int:
+        return self._col.count()

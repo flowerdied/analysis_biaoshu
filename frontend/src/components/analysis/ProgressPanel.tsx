@@ -6,6 +6,7 @@ const STAGE_LABELS: Record<string, string> = {
   reducing: '🔗 合并结果',
   auditing: '✅ 审计证据',
   inferring: '🧠 推断隐藏要求',
+  experience: '📝 总结分析经验',
   complete: '🎉 分析完成',
 };
 

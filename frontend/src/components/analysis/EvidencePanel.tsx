@@ -15,8 +15,13 @@ export default function EvidencePanel({ evidence }: { evidence: Evidence[] }) {
           {evidence.map((e, i) => (
             <div key={i} className="bg-gray-50 rounded p-2 text-xs">
               <p className="text-gray-700 italic">"{e.verbatim_quote}"</p>
-              <p className="text-gray-400 mt-1">
-                {e.page > 0 ? `📄 p.${e.page}` : `📍 段落块 ${e.chunk_id || '(未知)'}`}
+              <p className="text-gray-400 mt-1 flex items-center gap-1.5 flex-wrap">
+                {e.page > 0
+                  ? <span>📄 p.{e.page}</span>
+                  : <span>📍 {e.chunk_id || '(未知)'}</span>
+                }
+                {e.section_path && <span className="text-gray-300">·</span>}
+                {e.section_path && <span>📂 {e.section_path}</span>}
               </p>
             </div>
           ))}

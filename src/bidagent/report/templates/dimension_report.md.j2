@@ -8,7 +8,9 @@
 - **是否找到**: {{ "✅ 是" if d.found else "❌ 否" }}
 {% if d.value %}- **内容**: {{ d.value }}{% endif %}
 {% for e in d.evidence %}
-  {% if e.page > 0 -%}
+  {% if e.section_path -%}
+  - 📂 来源: {{ e.section_path }} · `{{ e.verbatim_quote }}` (chunk={{ e.chunk_id }})
+  {%- elif e.page > 0 -%}
   - 📄 来源: 第 {{ e.page }} 页 · `{{ e.verbatim_quote }}` (chunk={{ e.chunk_id }})
   {%- else -%}
   - 📍 来源: 段落块 {{ e.chunk_id }} · `{{ e.verbatim_quote }}`

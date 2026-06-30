@@ -21,15 +21,22 @@ def parse_file(path: str, doc_id: str, *, enable_ocr: bool = False) -> list[Chun
             return parse_scanned_pdf(path, doc_id)
         return parse_digital_pdf(path, doc_id)
     if kind == "docx":
-        if Path(path).suffix.lower() == ".doc":
-            from bidagent.parsing.office_convert import convert_to
-            import tempfile
-            tmpdir = tempfile.mkdtemp(prefix="bidagent_doc_")
-            converted = convert_to(path, "docx", tmpdir)
+        # Word 没有原生页码，先转 PDF 再用 PDF 解析器，获得真实页码定位。
+        # 转换失败时降级到原始 DOCX 解析器。
+        from bidagent.parsing.office_convert import convert_to
+        import tempfile
+        try:
+            tmpdir = tempfile.mkdtemp(prefix="bidagent_doc2pdf_")
+            pdf_path = convert_to(path, "pdf", tmpdir)
+            from bidagent.parsing.pdf_digital import parse_digital_pdf
+            return parse_digital_pdf(pdf_path, doc_id)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).warning(
+                "DOCX→PDF 转换失败，降级到原始 DOCX 解析（无页码）: %s", path, exc_info=True
+            )
             from bidagent.parsing.docx_parser import parse_docx
-            return parse_docx(converted, doc_id)
-        from bidagent.parsing.docx_parser import parse_docx
-        return parse_docx(path, doc_id)
+            return parse_docx(path, doc_id)
     if kind == "xlsx":
         if Path(path).suffix.lower() == ".xls":
             from bidagent.parsing.xls_parser import parse_xls

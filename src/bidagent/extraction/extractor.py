@@ -22,6 +22,19 @@ def build_prompt(dim: DimensionSpec, chunk: Chunk) -> str:
         f"4) dimension_id 填 {dim.id},dimension_name 填 {dim.name},category 填 {dim.category}。"
     )
 
+def _query_experience_tips(dim: DimensionSpec) -> list[str]:
+    """查询经验库，返回该维度相关的历史经验提示（去重后）。"""
+    try:
+        from bidagent.memory.vector_store import ExperienceStore
+        from bidagent.config import VECTOR_DIR
+        exp_store = ExperienceStore(VECTOR_DIR)
+        tips = exp_store.query_experience(f"{dim.name} {dim.description}", k=2)
+        return [t for t in tips if t.strip()]
+    except Exception:
+        logger.debug("经验库查询失败(已忽略)", exc_info=True)
+        return []
+
+
 def extract_from_chunks(
     routing: dict[str, list[str]],
     chunks_by_id: dict[str, Chunk],
@@ -30,19 +43,44 @@ def extract_from_chunks(
     *,
     progress_callback: Callable[[int, int, str], None] | None = None,
     max_retries: int = 2,
-) -> list[DimensionFinding]:
+) -> tuple[list[DimensionFinding], list[str]]:
     """从路由分派的 chunk 中提取维度。
+
+    返回 (findings, used_experiences) — used_experiences 是本次分析中实际注入 prompt 的经验文本（已去重）。
 
     progress_callback(current, total, label) — 每完成一次 LLM 提取就回调一次。
     max_retries: 单次提取失败后的重试次数（首次调用 + 重试 = 1 + max_retries 次机会）。
     """
     dims_by_id = {d.id: d for d in dimensions}
     findings: list[DimensionFinding] = []
+    used_experiences: list[str] = []
+    seen_tips: set[str] = set()  # 全局去重：同一条经验文本只注入一次
+
     # 预计算总调用次数用于进度上报
     total = sum(len(chunk_ids) for chunk_ids in routing.values())
     i = 0
+
+    # 同维度经验缓存：每个维度只查一次经验库，所有 chunk 共享
+    dim_tips_cache: dict[str, list[str]] = {}
+
     for dim_id, chunk_ids in routing.items():
         dim = dims_by_id[dim_id]
+
+        # 按维度缓存经验查询（只查一次，同维度 chunk 复用）
+        if dim_id not in dim_tips_cache:
+            dim_tips_cache[dim_id] = _query_experience_tips(dim)
+        all_tips = dim_tips_cache[dim_id]
+
+        # 从该维度的经验中过滤出全局未见过的
+        fresh_tips = [t for t in all_tips if t not in seen_tips]
+        if fresh_tips:
+            seen_tips.update(fresh_tips)
+            used_experiences.extend(fresh_tips)
+        # 构建经验追加文本（对同维度的 chunk 一致）
+        tips_suffix = ""
+        if fresh_tips:
+            tips_suffix = "\n\n【历史经验（仅供参考，勿盲从）】\n" + "\n".join(f"- {t}" for t in fresh_tips)
+
         for cid in chunk_ids:
             i += 1
             chunk = chunks_by_id[cid]
@@ -53,12 +91,14 @@ def extract_from_chunks(
                 except Exception:
                     logger.debug("进度回调异常(已忽略)", exc_info=True)
 
+            prompt = build_prompt(dim, chunk) + tips_suffix
+
             # 带重试的提取
             f = None
             last_error = None
             for attempt in range(1 + max_retries):
                 try:
-                    f = llm.extract(build_prompt(dim, chunk), DimensionFinding, tier="tier2")
+                    f = llm.extract(prompt, DimensionFinding, tier="tier2")
                     break  # 成功则跳出重试循环
                 except Exception as e:
                     last_error = e
@@ -94,6 +134,8 @@ def extract_from_chunks(
             for _e in f.evidence:  # 回填溯源元数据,保证页码/chunk_id 可靠
                 if not _e.chunk_id:
                     _e.chunk_id = chunk.id
+                if not _e.section_path and chunk.section_path:
+                    _e.section_path = chunk.section_path  # Word/Excel 用章节路径定位
                 if _e.page <= 0:  # 显式检查：page=0 或负数视为无效
                     if chunk.page_start >= 1:
                         _e.page = chunk.page_start
@@ -103,4 +145,4 @@ def extract_from_chunks(
                         m = re.search(r'(\d+)$', chunk.id)
                         _e.page = int(m.group(1)) if m else 1
             findings.append(f)
-    return findings
+    return findings, used_experiences

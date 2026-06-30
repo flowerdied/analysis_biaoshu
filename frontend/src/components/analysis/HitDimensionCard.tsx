@@ -28,7 +28,9 @@ export default function HitDimensionCard({ dim, onMarkWrong }: {
             <p className="text-sm text-gray-800 font-medium mt-1">{dim.value || '(无具体值)'}</p>
             {dim.evidence && dim.evidence.length > 0 && (
               <p className="text-xs text-gray-500 mt-0.5">
-                📄 p.{dim.evidence[0].page}{dim.evidence.length > 1 ? ` 等 ${dim.evidence.length} 处` : ''}
+                📄 p.{dim.evidence[0].page}
+                {dim.evidence[0].section_path ? ` · 📂 ${dim.evidence[0].section_path}` : ''}
+                {dim.evidence.length > 1 ? ` 等 ${dim.evidence.length} 处` : ''}
               </p>
             )}
             <EvidencePanel evidence={dim.evidence || []} />

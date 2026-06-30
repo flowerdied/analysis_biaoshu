@@ -13,11 +13,26 @@ from bidagent.parsing.xlsx_parser import _guess_table_type
 
 def parse_xls(path: str, doc_id: str) -> list[Chunk]:
     book = xlrd.open_workbook(path)
+    _BATCH_MAX_CHARS = 20_000  # 按字符数分批，保证单 chunk 不超 LLM 上下文窗口
+
+    def _flush_batch(batch_rows: list[str], batch_seq: int, sheet_name: str, ttype: str | None) -> Chunk:
+        return Chunk(
+            id=f"{doc_id}-sheet{si + 1}-b{batch_seq}",
+            doc_id=doc_id,
+            page_start=batch_seq, page_end=batch_seq,
+            section_path=sheet_name,
+            content="\n".join(batch_rows),
+            chunk_type="table",
+            table_type=ttype,
+        )
+
     chunks: list[Chunk] = []
     seq = 0
     for si in range(book.nsheets):
         ws = book.sheet_by_index(si)
-        rows = []
+        ttype = _guess_table_type(ws.name)
+        batch_rows: list[str] = []
+        batch_seq = 0
         empty_streak = 0
         for rx in range(ws.nrows):
             cells = [_cell_str(c) for c in ws.row(rx)]
@@ -27,19 +42,17 @@ def parse_xls(path: str, doc_id: str) -> list[Chunk]:
                     break  # 避免遍历几千行尾随空行
                 continue
             empty_streak = 0
-            rows.append("| " + " | ".join(cells) + " |")
-        if not rows:
-            continue
-        seq += 1
-        chunks.append(Chunk(
-            id=f"{doc_id}-sheet{si + 1}",
-            doc_id=doc_id,
-            page_start=seq, page_end=seq,  # xls 无页码，用表格序号定位
-            section_path=ws.name,
-            content="\n".join(rows),
-            chunk_type="table",
-            table_type=_guess_table_type(ws.name),
-        ))
+            batch_rows.append("| " + " | ".join(cells) + " |")
+            if sum(len(r) for r in batch_rows) >= _BATCH_MAX_CHARS:
+                batch_seq += 1
+                seq += 1
+                chunks.append(_flush_batch(batch_rows, seq, ws.name, ttype))
+                batch_rows = []
+        # flush remaining rows
+        if batch_rows:
+            batch_seq += 1
+            seq += 1
+            chunks.append(_flush_batch(batch_rows, seq, ws.name, ttype))
     return chunks
 
 

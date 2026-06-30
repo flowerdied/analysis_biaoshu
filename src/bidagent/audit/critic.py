@@ -87,15 +87,18 @@ def _llm_recheck(
     for _e in out.evidence:
         if not _e.chunk_id:
             _e.chunk_id = f.chunk_id if hasattr(f, 'chunk_id') else ""
-        if _e.page <= 0:
-            ref_chunk = chunks_by_id.get(_e.chunk_id)
-            if ref_chunk and ref_chunk.page_start >= 1:
-                _e.page = ref_chunk.page_start
-            elif _e.chunk_id:
-                import re
-                m = re.search(r'(\d+)$', _e.chunk_id)
-                if m:
-                    _e.page = int(m.group(1))
+        ref_chunk = chunks_by_id.get(_e.chunk_id)
+        if ref_chunk:
+            if not _e.section_path and ref_chunk.section_path:
+                _e.section_path = ref_chunk.section_path
+            if _e.page <= 0:
+                if ref_chunk.page_start >= 1:
+                    _e.page = ref_chunk.page_start
+                else:
+                    import re
+                    m = re.search(r'(\d+)$', _e.chunk_id)
+                    if m:
+                        _e.page = int(m.group(1))
     # 复查结果也要再核验一次;若仍出现伪证,保留原 finding(降置信)而非放行臆造
     if verify_evidence([out], chunks_by_id):
         logger.warning("tier3 recheck for dim=%s still unverifiable; keeping original", f.dimension_id)

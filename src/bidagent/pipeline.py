@@ -1,7 +1,7 @@
 import logging
 from typing import Callable
 from pathlib import Path
-from bidagent.models import Report, DimensionFinding, Feedback, CandidatePattern
+from bidagent.models import Report, DimensionFinding, Feedback, CandidatePattern, EnterpriseCapability, AuditReport
 from bidagent.llm.client import LLMClient
 from bidagent.memory.feedback_store import extract_candidate_patterns
 from bidagent.config import DB_PATH, OUTPUT_DIR
@@ -43,7 +43,7 @@ def analyze(
         try:
             chunks = parse_file(path, doc_id, enable_ocr=enable_ocr)
         except Exception as e:  # 隔离:一个坏文件不拖垮整批
-            logger.warning("解析失败,跳过 %s: %s", path, e)
+            logger.error("解析失败,跳过 %s: %s", path, e, exc_info=True)
             continue
         logger.info("解析 %s → %d chunks", Path(path).name, len(chunks))
         all_chunks.extend(chunks)
@@ -67,13 +67,15 @@ def analyze(
         pct = 30 + (current / total) * 30 if total > 0 else 60
         _progress("extracting", f"提取维度 ({current}/{total}): {label}", pct)
 
-    findings = extract_from_chunks(
+    findings, used_experiences = extract_from_chunks(
         routing, chunk_map(all_chunks), dimensions, llm,
         progress_callback=_extraction_progress,
     )
     _progress("extracting", f"提取完成，共 {len(findings)} 条发现", 60)
     merged, conflicts = reduce_findings(findings)
     logger.info("提取 %d 条 finding → 归并 %d 维度, %d 冲突", len(findings), len(merged), len(conflicts))
+    if used_experiences:
+        logger.info("本次参考了 %d 条历史经验", len(used_experiences))
     _progress("reducing", "合并结果与冲突检测完成", 75)
 
     # 5) 未命中任何 chunk 的维度 → 视为缺失
@@ -81,6 +83,7 @@ def analyze(
     report = Report(
         doc_id=",".join(names) if names else ",".join(f"doc{i}" for i in range(len(paths))),
         dimensions=merged, missing_dimensions=missing, conflicts=conflicts,
+        experiences_used=used_experiences,
     )
     # 6) Critic 审计(传 routing 把复查语料限定到相关 chunk,省 token)
     _progress("auditing", "正在审计证据可靠性...", 85)
@@ -98,7 +101,7 @@ def analyze(
         regulations = load_regulations()  # 仅 YAML 种子
         exp_store = ExperienceStore(VECTOR_DIR)
         report.hidden_dimensions = infer_hidden_requirements(
-            report, regulations, experience_store=exp_store,
+            report, regulations, llm=llm, experience_store=exp_store,
         )
         _progress("inferring",
                   f"隐藏应标要求推理完成(~{len(report.hidden_dimensions)} 条)", 95)
@@ -106,7 +109,28 @@ def analyze(
         logger.warning("隐藏应标要求推理失败(已忽略)", exc_info=True)
         report.hidden_dimensions = []
 
-    # 8)(可选)持久化中间产物供人工核验:切分后的 chunks + 最终 report
+    # 8) 经验合成：LLM 从本次分析中总结可复用经验 → 写入向量库供后续分析参考
+    _progress("experience", "正在总结分析经验...", 95)
+    try:
+        from bidagent.memory.experience_synthesizer import synthesize_from_report
+        from bidagent.memory.vector_store import ExperienceStore
+        from bidagent.config import VECTOR_DIR
+
+        experiences = synthesize_from_report(report, llm)
+        if experiences:
+            exp_store = ExperienceStore(VECTOR_DIR)
+            for exp in experiences:
+                exp_store.add_experience(
+                    exp,
+                    {"source": "post-analysis", "doc": ",".join(names) if names else "unknown"}
+                )
+            logger.info("分析经验已写入向量库: %d 条", len(experiences))
+    except Exception:
+        logger.warning("分析经验合成失败(已忽略)", exc_info=True)
+
+    _progress("experience", "经验总结完成", 96)
+
+    # 9)(可选)持久化中间产物供人工核验:切分后的 chunks + 最终 report
     if out_dir:
         run_dir = persistence.make_run_dir(out_dir, names or [Path(p).name for p in paths])
         artifacts = persistence.dump_artifacts(all_chunks, report, run_dir)
@@ -125,3 +149,45 @@ def apply_feedback(feedback: Feedback, llm: LLMClient) -> list[CandidatePattern]
       不通过 → ExperienceStore.add_experience(reason, {...})
     """
     return extract_candidate_patterns(feedback, llm)
+
+
+# ---- Step 3: 自资质审验 ----
+
+def run_self_audit(
+    tender_path: str,
+    enterprise_paths: list[str],
+    llm: LLMClient,
+    *,
+    enable_ocr: bool = False,
+    db_path: str = DB_PATH,
+    generate_qa: bool = True,
+) -> AuditReport:
+    """自资质审验:标书 vs 企业能力 → 匹配打分 + 可选答疑。
+
+    1) 解析标书 → 提取现有的报告
+    2) 解析企业文件 → 提取 EnterpriseCapability
+    3) 匹配 + 打分
+    4) (可选)LLM 答疑生成
+    """
+    from bidagent.enterprise.enterprise_parser import parse_enterprise_file
+    from bidagent.audit.scorer import score_audit
+    from bidagent.audit.qa_generator import generate_qa_advice
+
+    # 1) 分析标书(拿到维度提取结果)
+    tender_report = analyze([tender_path], llm, enable_ocr=enable_ocr, db_path=db_path)
+
+    # 2) 解析企业文件 → 提取能力
+    capabilities: list[EnterpriseCapability] = []
+    for ent_path in enterprise_paths:
+        caps = parse_enterprise_file(ent_path)
+        capabilities.extend(caps)
+        logger.info("企业文件 %s → %d 条能力", ent_path, len(caps))
+
+    # 3) 匹配 + 打分
+    audit = score_audit(tender_report, capabilities)
+
+    # 4) 答疑生成
+    if generate_qa:
+        generate_qa_advice(audit, llm)
+
+    return audit

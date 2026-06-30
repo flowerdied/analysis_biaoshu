@@ -16,6 +16,12 @@ def _build_parser() -> argparse.ArgumentParser:
                     help="中间产物(chunks.json/report.json/report.md)输出根目录;按文档建子目录。设为空串则不落盘")
     pa.add_argument("--no-persist", action="store_true", help="不落盘中间产物(只打印报告)")
 
+    pa3 = sub.add_parser("self-audit", help="自资质审验:对比企业资质文件和标书要求,产出匹配打分+答疑")
+    pa3.add_argument("tender", help="标书文件路径(PDF/Word/Excel)")
+    pa3.add_argument("enterprise", nargs="+", help="企业资质文件(营业执照/资质证书/业绩证明等)")
+    pa3.add_argument("--db", default=DB_PATH)
+    pa3.add_argument("--no-qa", action="store_true", help="跳过答疑生成(不调 LLM)")
+
     pf = sub.add_parser("feedback", help="处理用户反馈,提炼候选规律;交互式逐条人工审查 → 通过写关系库/不通过写向量库")
     pf.add_argument("--doc", required=True)
     pf.add_argument("--missed", nargs="*")
@@ -45,6 +51,34 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.mode == "feedback":
         return _run_feedback(args, llm)
+    if args.mode == "self-audit":
+        from bidagent.pipeline import run_self_audit
+        import json
+        audit = run_self_audit(
+            args.tender, args.enterprise, llm,
+            enable_ocr=False, db_path=args.db,
+            generate_qa=not args.no_qa,
+        )
+        # 输出审查报告
+        print(f"=== 自资质审查报告 ===")
+        print(f"标书: {args.tender}")
+        print(f"企业文件: {args.enterprise}")
+        print(f"\n能力条目: {len(audit.capabilities)}")
+        print(f"✅ 满足: {audit.satisfied_count}")
+        print(f"⚠️ 部分满足: {audit.partial_count}")
+        print(f"❌ 不满足(废标风险): {audit.fatal_count}")
+        print(f"评分: {audit.total_score:.1f}/{audit.max_score:.1f}")
+        print(f"\n详细匹配:")
+        for m in audit.matches:
+            icon = {"满足":"✅","部分满足":"⚠️","不满足":"❌","不确定":"❓"}.get(m.level, "?")
+            print(f"  {icon} {m.requirement_id}: {m.level} | {m.requirement_text[:60]}")
+            if m.gap: print(f"     → {m.gap}")
+            if m.matched_capability:
+                cap = m.matched_capability
+                print(f"     📋 企业: {cap.name} ({cap.type})")
+        if audit.qa_advice:
+            print(f"\n💡 答疑建议:\n{audit.qa_advice}")
+        return 0
     return 2
 
 

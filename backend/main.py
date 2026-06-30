@@ -2,10 +2,12 @@ import os
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from backend.api import dimensions
-from backend.api import tasks as tasks_api
+from backend.api import analysis, sse as sse_api, dimensions, tasks as tasks_api
 from backend.services.task_store import TaskStore
 from backend.services.sse_manager import SSEManager
+from backend.services.pipeline_service import PipelineService
+from bidagent.llm.client import OpenAICompatibleClient
+from bidagent.config import MODEL_MAP, API_BASE, API_KEY, DB_PATH
 
 
 def create_app(task_store=None, sse_manager=None):
@@ -13,6 +15,16 @@ def create_app(task_store=None, sse_manager=None):
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
     app.state.task_store = task_store or TaskStore(Path("output"))
     app.state.sse_manager = sse_manager or SSEManager()
+    llm = None
+    if API_KEY:
+        try:
+            llm = OpenAICompatibleClient(MODEL_MAP, API_BASE, API_KEY)
+        except Exception:
+            pass
+    app.state.llm = llm
+    app.state.pipeline_service = PipelineService(llm=llm, db_path=DB_PATH, sse_manager=app.state.sse_manager, task_store=app.state.task_store)
+    app.include_router(analysis.router)
+    app.include_router(sse_api.router)
     app.include_router(dimensions.router)
     app.include_router(tasks_api.router)
     return app

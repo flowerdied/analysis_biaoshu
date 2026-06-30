@@ -1,0 +1,110 @@
+"""Pipeline 异步服务 — 将同步 pipeline 包装为可后台运行的异步任务。"""
+import asyncio
+import logging
+from pathlib import Path
+from bidagent import pipeline
+from bidagent.models import Feedback, CandidatePattern, DimensionSpec
+from bidagent.memory.relational_store import save_approved_dimension
+from bidagent.memory.vector_store import ExperienceStore
+from bidagent.schema.dimension_lib import load_dimensions
+from bidagent.config import VECTOR_DIR
+from backend.services.sse_manager import SSEManager
+from backend.services.task_store import TaskStore
+from backend.schemas import FeedbackRequest, CandidatePatternResponse
+
+logger = logging.getLogger(__name__)
+
+
+class PipelineService:
+    def __init__(self, llm, db_path: str, sse_manager: SSEManager, task_store: TaskStore):
+        self.llm = llm
+        self.db_path = db_path
+        self.sse = sse_manager
+        self.task_store = task_store
+
+    async def run_analysis(self, task_id: str, file_paths: list[str], out_dir: str | None):
+        """在 executor 中运行同步 analyze，通过 SSE 推送进度。"""
+        self.task_store.update_status(task_id, "running")
+
+        def progress_callback(stage: str, message: str, percent: float):
+            self.sse.push(task_id, "progress", {
+                "stage": stage, "message": message, "percent": percent
+            })
+
+        def _run():
+            return pipeline.analyze(
+                file_paths, self.llm,
+                db_path=self.db_path,
+                out_dir=out_dir,
+                progress_callback=progress_callback,
+            )
+
+        loop = asyncio.get_event_loop()
+        try:
+            report = await loop.run_in_executor(None, _run)
+        except Exception as e:
+            logger.exception("分析任务 %s 失败", task_id)
+            self.sse.push(task_id, "error", {"message": str(e)})
+            self.task_store.set_error(task_id, str(e))
+            raise
+
+        hit = sum(1 for d in report.dimensions if d.found)
+        total = len(report.dimensions) + len(report.missing_dimensions)
+        max_page = 0
+        for d in report.dimensions:
+            for e in d.evidence:
+                if e.page > max_page:
+                    max_page = e.page
+
+        report_dict = report.model_dump()
+        self.task_store.set_report(task_id, report_dict, hit=hit, total=total, page_count=max_page)
+        self.sse.push(task_id, "complete", {"task_id": task_id})
+        return report
+
+    def apply_feedback(self, task_id: str, feedback: FeedbackRequest) -> list[CandidatePatternResponse]:
+        """处理用户反馈，返回 LLM 提炼的候选模式列表。"""
+        fb = Feedback(
+            doc_id=task_id,
+            missed_dimensions=[m.name for m in feedback.missed],
+            wrong_dimensions=[w.dim_id for w in feedback.wrong],
+            raw="\n".join(
+                [f"错误: {w.dim_id} - {w.reason}" for w in feedback.wrong] +
+                [f"遗漏: {m.name} ({m.category})" for m in feedback.missed]
+            )
+        )
+        patterns = pipeline.apply_feedback(fb, self.llm)
+        return [
+            CandidatePatternResponse(
+                index=i,
+                dimension_name=p.dimension_name,
+                find_hints=p.find_hints,
+                locate_in=p.locate_in,
+                reason=p.reason,
+            )
+            for i, p in enumerate(patterns)
+        ]
+
+    def approve_pattern(self, pattern: CandidatePatternResponse, approved: bool):
+        """批准 → SQLite，拒绝 → ChromaDB。"""
+        if approved:
+            import re
+            dims = load_dimensions()
+            from bidagent.memory.relational_store import load_approved_dimensions
+            nums = []
+            for d in dims + load_approved_dimensions(self.db_path):
+                m = re.fullmatch(r"D(\d+)", d.id)
+                if m:
+                    nums.append(int(m.group(1)))
+            next_id = f"D{max(nums) + 1}" if nums else "D1"
+            spec = DimensionSpec(
+                id=next_id, name=pattern.dimension_name, category="反馈",
+                requirement_type="信息性", find_hints=pattern.find_hints,
+                locate_in=pattern.locate_in, description=pattern.reason,
+            )
+            save_approved_dimension(spec, self.db_path, approved_by="web-feedback")
+        else:
+            store = ExperienceStore(VECTOR_DIR)
+            store.add_experience(
+                f"[未通过反馈] {pattern.dimension_name}: {pattern.reason}",
+                {"dimension_name": pattern.dimension_name},
+            )

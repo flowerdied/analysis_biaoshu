@@ -69,6 +69,11 @@ class TaskStore:
             t.error = error
             self._save_index()
 
+    def set_render_pdf(self, task_id: str, render_pdf: str):
+        if task_id in self._tasks:
+            self._tasks[task_id].render_pdf = render_pdf
+            self._save_index()
+
     def list_tasks(self, page: int = 1, limit: int = 20, q: str = "") -> TaskListResponse:
         tasks = list(self._tasks.values())
         tasks.sort(key=lambda t: t.created_at, reverse=True)

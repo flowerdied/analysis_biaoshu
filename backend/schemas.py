@@ -19,6 +19,7 @@ class TaskInfo(BaseModel):
     report: Optional[dict] = None
     error: Optional[str] = None
     source_dir: str = ""  # 持久化的源文件目录
+    render_pdf: str = ""  # 转换后的 PDF 路径(供截图等使用)
 
 
 class TaskListResponse(BaseModel):

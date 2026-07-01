@@ -104,11 +104,18 @@ class ExperienceStore:
 
     # ---- Chroma (语义搜索) ----
     def _init_chroma(self, collection: str):
-        import chromadb
-        self._chroma = chromadb.PersistentClient(path=self._persist_dir)
-        self._col = self._chroma.get_or_create_collection(collection)
+        try:
+            import chromadb
+            self._chroma = chromadb.PersistentClient(path=self._persist_dir)
+            self._col = self._chroma.get_or_create_collection(collection)
+        except Exception:
+            logger.warning("Chroma 初始化失败,语义搜索将不可用", exc_info=True)
+            self._chroma = None
+            self._col = None
 
     def _sync_chroma(self, exp_id: str, text: str, meta: dict):
+        if self._col is None:
+            return
         try:
             self._delete_chroma(exp_id)  # 先删旧向量再插入新向量
             self._col.add(ids=[exp_id], documents=[text], metadatas=[meta])
@@ -116,14 +123,16 @@ class ExperienceStore:
             logger.warning("Chroma 同步失败(已忽略)", exc_info=True)
 
     def _delete_chroma(self, exp_id: str):
+        if self._col is None:
+            return
         try:
             self._col.delete(ids=[exp_id])
         except Exception:
             pass
 
     def search(self, query: str, k: int = 5) -> list[dict]:
-        """语义搜索(Chroma),返回 {id, scenario, action, ...}。"""
-        if self._col.count() == 0:
+        """语义搜索(Chroma),返回 {id, standard, meta}。"""
+        if self._col is None or self._col.count() == 0:
             return []
         try:
             results = self._col.query(query_texts=[query], n_results=min(k, self._col.count()))
@@ -152,7 +161,7 @@ class ExperienceStore:
 
     def get_all_experiences(self) -> list[str]:
         """返回向量库中所有经验文本（用于 LLM 全局判断重要度）。"""
-        if self._col.count() == 0:
+        if self._col is None or self._col.count() == 0:
             return []
         try:
             res = self._col.get()
@@ -161,4 +170,6 @@ class ExperienceStore:
             return []
 
     def count(self) -> int:
+        if self._col is None:
+            return 0
         return self._col.count()

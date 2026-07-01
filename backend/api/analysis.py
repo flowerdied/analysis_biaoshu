@@ -2,6 +2,7 @@
 import os
 import shutil
 import tempfile
+import logging
 from pathlib import Path
 from fastapi import APIRouter, UploadFile, File, Request, HTTPException, BackgroundTasks
 from backend.schemas import (
@@ -10,6 +11,7 @@ from backend.schemas import (
 from backend.services.pipeline_service import PipelineService
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def _get_services(request: Request):
@@ -64,7 +66,31 @@ async def create_analysis(
             shutil.copy2(fp, str(dest_persist))
     source_subdir = str(source_dir.resolve())
 
+    # 上传后:如果是 doc/docx,顺便转一份 PDF 供截图用
+    render_pdf: str = ""
+    for fname in os.listdir(source_dir):
+        fpath = os.path.join(source_dir, fname)
+        ext = os.path.splitext(fpath)[1].lower()
+        if ext == ".pdf":
+            render_pdf = fpath
+            continue
+        if ext in (".doc", ".docx"):
+            try:
+                from bidagent.parsing.office_convert import find_soffice, convert_to
+                if find_soffice():
+                    import tempfile as _tmp
+                    tmp = _tmp.mkdtemp()
+                    pdf_path = convert_to(fpath, "pdf", tmp)
+                    dest = os.path.join(source_dir, os.path.splitext(fname)[0] + "_preview.pdf")
+                    shutil.move(pdf_path, dest)
+                    render_pdf = dest
+                    logger.info("已生成预览 PDF: %s", dest)
+            except Exception:
+                logger.warning("预览 PDF 生成失败(截图将不可用)", exc_info=True)
+
     task = task_store.create_task(doc_names, source_dir=source_subdir)
+    if render_pdf:
+        task_store.set_render_pdf(task.task_id, render_pdf)
     background_tasks.add_task(_run_analysis_bg, pipeline_svc, task.task_id, file_paths, out_dir, tmp_dir)
 
     return AnalysisCreateResponse(task_id=task.task_id)

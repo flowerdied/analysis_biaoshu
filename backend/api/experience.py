@@ -1,4 +1,5 @@
 """经验知识库 CRUD API。"""
+import os
 from fastapi import APIRouter, HTTPException, Request
 from backend.schemas import ExperienceItem, ExperienceCreate, ExperienceUpdate
 from bidagent.memory.vector_store import ExperienceStore
@@ -7,8 +8,11 @@ from bidagent.models import ExperienceStandard
 
 router = APIRouter(prefix="/api/experience", tags=["experience"])
 
+
 def _store(request: Request) -> ExperienceStore:
-    return ExperienceStore(VECTOR_DIR)
+    persist_dir = VECTOR_DIR or ".bidagent_vectors"
+    os.makedirs(persist_dir, exist_ok=True)
+    return ExperienceStore(persist_dir)
 
 @router.get("", response_model=list[ExperienceItem])
 async def list_experience(request: Request, category: str | None = None, search: str = ""):
@@ -26,8 +30,12 @@ async def get_experience(exp_id: str, request: Request):
 
 @router.post("", response_model=ExperienceItem)
 async def create_experience(body: ExperienceCreate, request: Request):
-    entry = ExperienceStandard(standard=body.standard,
-                                source=body.source, category=body.category, tags=body.tags)
+    entry = ExperienceStandard(
+        standard=body.standard,
+        source=body.source or "",
+        category=body.category or "",
+        tags=body.tags or [],
+    )
     result = _store(request).add(entry)
     return ExperienceItem(**result.model_dump())
 

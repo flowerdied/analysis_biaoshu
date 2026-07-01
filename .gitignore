@@ -1,4 +1,6 @@
 bidagent.db
+bidagent.db-shm
+bidagent.db-wal
 .bidagent_vectors/
 __pycache__/
 *.pyc

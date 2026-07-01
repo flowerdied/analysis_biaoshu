@@ -121,3 +121,15 @@ class AuditReport(BaseModel):
     total_score: float = 0.0                     # 评分项加权总分
     max_score: float = 0.0                       # 评分项满分
     qa_advice: str = ""                          # LLM 生成的答疑建议(追加到末尾)
+
+
+class ExperienceStandard(BaseModel):
+    """经验知识库条目:什么情况下应怎么做。主存储=SQLite,语义检索=Chroma。"""
+    id: str = ""                               # E1, E2, ...(自动生成)
+    scenario: str                              # 什么情况下/触发条件
+    action: str                                # 应该怎么做/应标应对
+    source: str = ""                           # 来源依据(法条/案例/经验)
+    category: str = ""                         # 分类(资质/商务/技术/法律/风险)
+    tags: list[str] = Field(default_factory=list)
+    created_at: str = ""
+    updated_at: str = ""

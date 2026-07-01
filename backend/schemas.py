@@ -111,3 +111,28 @@ class SelfAuditTaskInfo(BaseModel):
     max_score: float = 0.0
     audit_report: Optional[dict] = None
     error: Optional[str] = None
+
+
+class ExperienceItem(BaseModel):
+    id: str
+    scenario: str
+    action: str
+    source: str = ""
+    category: str = ""
+    tags: list[str] = Field(default_factory=list)
+    created_at: str = ""
+    updated_at: str = ""
+
+class ExperienceCreate(BaseModel):
+    scenario: str
+    action: str
+    source: str = ""
+    category: str = ""
+    tags: list[str] = Field(default_factory=list)
+
+class ExperienceUpdate(BaseModel):
+    scenario: str | None = None
+    action: str | None = None
+    source: str | None = None
+    category: str | None = None
+    tags: list[str] | None = None

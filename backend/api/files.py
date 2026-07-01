@@ -87,7 +87,7 @@ async def page_screenshot(task_id: str, page: int = Query(1), chunk_id: str = Qu
     # PDF 渲染
     doc = fitz.open(pdf_to_use)
     page_idx = max(0, min(page - 1, len(doc) - 1))
-    pix = doc[page_idx].get_pixmap(dpi=150)
+    pix = doc[page_idx].get_pixmap(dpi=300)
     img_bytes = pix.tobytes("png")
     doc.close()
     return Response(content=img_bytes, media_type="image/png")

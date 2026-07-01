@@ -9,6 +9,7 @@ export default function EvidencePanel({ evidence, taskId }: { evidence: Evidence
   const [show, setShow] = useState(false);
   const [chunkPopover, setChunkPopover] = useState<string | null>(null);
   const [screenshotPage, setScreenshotPage] = useState<number | null>(null);
+  const [zoom, setZoom] = useState(1.0);
   if (!evidence || evidence.length === 0) return null;
 
   const showChunkContext = (chunkId: string, quote: string) => {
@@ -64,19 +65,29 @@ export default function EvidencePanel({ evidence, taskId }: { evidence: Evidence
       )}
 
       {/* Screenshot dialog */}
-      <Dialog open={screenshotPage !== null} onOpenChange={(open) => { if (!open) setScreenshotPage(null); }}>
+      <Dialog open={screenshotPage !== null} onOpenChange={(open) => { if (!open) { setScreenshotPage(null); setZoom(1.0); } }}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-auto">
           <DialogHeader>
             <DialogTitle>📄 第 {screenshotPage} 页截图</DialogTitle>
             <DialogDescription>任务 {taskId} — 来源页面 {screenshotPage}</DialogDescription>
           </DialogHeader>
           {screenshotPage && taskId && (
-            <img
-              src={`/api/files/${taskId}/screenshot?page=${screenshotPage}`}
-              alt={`第 ${screenshotPage} 页截图`}
-              className="w-full border rounded"
-              style={{ maxHeight: '70vh', objectFit: 'contain' }}
-            />
+            <div className="relative overflow-auto max-h-[70vh]">
+              <div className="flex gap-2 mb-2 sticky top-0 bg-white p-2 z-10 border-b">
+                <Button size="sm" variant="outline" onClick={() => setZoom(z => Math.min(z + 0.25, 3.0))}>🔍+</Button>
+                <Button size="sm" variant="outline" onClick={() => setZoom(z => Math.max(z - 0.25, 0.5))}>🔍-</Button>
+                <Button size="sm" variant="outline" onClick={() => setZoom(1.0)}>重置</Button>
+                <span className="text-xs text-gray-500 self-center ml-2">{Math.round(zoom * 100)}%</span>
+              </div>
+              <div className="flex justify-center">
+                <img
+                  src={`/api/files/${taskId}/screenshot?page=${screenshotPage}`}
+                  style={{ transform: `scale(${zoom})`, transformOrigin: 'top center' }}
+                  className="transition-transform"
+                  alt={`第 ${screenshotPage} 页截图`}
+                />
+              </div>
+            </div>
           )}
         </DialogContent>
       </Dialog>

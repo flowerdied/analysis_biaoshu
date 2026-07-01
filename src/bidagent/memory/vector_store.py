@@ -18,11 +18,20 @@ class ExperienceStore:
 
     # ---- SQLite ----
     def _init_sqlite(self):
+        os.makedirs(os.path.dirname(self._db_path) or ".", exist_ok=True)
         with sqlite3.connect(self._db_path) as conn:
+            # 检查表是否存在旧 schema(scenario+action),如果有则重建
+            try:
+                cur = conn.execute("PRAGMA table_info(experience_standards)")
+                cols = {row[1] for row in cur.fetchall()}
+                if cols and "standard" not in cols:
+                    conn.execute("DROP TABLE IF EXISTS experience_standards")
+            except sqlite3.OperationalError:
+                pass  # 表不存在,正常
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS experience_standards (
                     id TEXT PRIMARY KEY,
-                    standard TEXT NOT NULL,
+                    standard TEXT NOT NULL DEFAULT '',
                     source TEXT DEFAULT '',
                     category TEXT DEFAULT '',
                     tags TEXT DEFAULT '[]',

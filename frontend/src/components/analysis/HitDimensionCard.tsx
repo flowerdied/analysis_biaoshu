@@ -1,6 +1,10 @@
+import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from '@/components/ui/dialog';
 import EvidencePanel from './EvidencePanel';
 import type { DimensionFinding } from '@/types';
 
@@ -15,6 +19,13 @@ export default function HitDimensionCard({ dim, onMarkWrong, taskId }: {
   onMarkWrong?: (dim: DimensionFinding) => void;
   taskId?: string;
 }) {
+  const [screenshotPage, setScreenshotPage] = useState<number | null>(null);
+
+  const handlePageClick = (e: React.MouseEvent, page: number) => {
+    e.preventDefault();
+    setScreenshotPage(page);
+  };
+
   return (
     <Card className="border-green-200 bg-green-50/30">
       <CardContent className="p-4">
@@ -29,15 +40,13 @@ export default function HitDimensionCard({ dim, onMarkWrong, taskId }: {
             <p className="text-sm text-gray-800 font-medium mt-1">{dim.value || '(无具体值)'}</p>
             {dim.evidence && dim.evidence.length > 0 && (
               <p className="text-xs text-gray-500 mt-0.5">
-                {dim.evidence[0].page > 0 && taskId ? (
-                  <a
-                    href={`/api/files/${taskId}/source#page=${dim.evidence[0].page}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                {dim.evidence[0].page > 0 ? (
+                  <span
+                    onClick={(ev) => handlePageClick(ev, dim.evidence[0].page)}
                     className="text-blue-600 hover:underline cursor-pointer"
                   >
                     📄 第 {dim.evidence[0].page} 页
-                  </a>
+                  </span>
                 ) : (
                   <span>📄 p.{dim.evidence[0].page}</span>
                 )}
@@ -53,6 +62,24 @@ export default function HitDimensionCard({ dim, onMarkWrong, taskId }: {
           )}
         </div>
       </CardContent>
+
+      {/* Screenshot dialog */}
+      <Dialog open={screenshotPage !== null} onOpenChange={(open) => { if (!open) setScreenshotPage(null); }}>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-auto">
+          <DialogHeader>
+            <DialogTitle>📄 第 {screenshotPage} 页截图</DialogTitle>
+            <DialogDescription>任务 {taskId} — 来源页面 {screenshotPage}</DialogDescription>
+          </DialogHeader>
+          {screenshotPage && taskId && (
+            <img
+              src={`/api/files/${taskId}/screenshot?page=${screenshotPage}`}
+              alt={`第 ${screenshotPage} 页截图`}
+              className="w-full border rounded"
+              style={{ maxHeight: '70vh', objectFit: 'contain' }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

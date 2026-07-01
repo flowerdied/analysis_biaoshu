@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from '@/components/ui/dialog';
 import type { Evidence } from '@/types';
 
 export default function EvidencePanel({ evidence, taskId }: { evidence: Evidence[]; taskId?: string }) {
   const [show, setShow] = useState(false);
   const [chunkPopover, setChunkPopover] = useState<string | null>(null);
+  const [screenshotPage, setScreenshotPage] = useState<number | null>(null);
   if (!evidence || evidence.length === 0) return null;
 
   const showChunkContext = (chunkId: string, quote: string) => {
@@ -13,6 +17,11 @@ export default function EvidencePanel({ evidence, taskId }: { evidence: Evidence
     } else {
       setChunkPopover(chunkId);
     }
+  };
+
+  const handlePageClick = (e: React.MouseEvent, page: number) => {
+    e.preventDefault();
+    setScreenshotPage(page);
   };
 
   return (
@@ -26,17 +35,13 @@ export default function EvidencePanel({ evidence, taskId }: { evidence: Evidence
             <div key={i} className="bg-gray-50 rounded p-2 text-xs">
               <p className="text-gray-700 italic">"{e.verbatim_quote}"</p>
               <p className="text-gray-400 mt-1 flex items-center gap-1.5 flex-wrap">
-                {e.page > 0 && taskId ? (
-                  <a
-                    href={`/api/files/${taskId}/source#page=${e.page}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                {e.page > 0 ? (
+                  <span
+                    onClick={(ev) => handlePageClick(ev, e.page)}
                     className="text-blue-600 hover:underline cursor-pointer"
                   >
                     📄 第 {e.page} 页
-                  </a>
-                ) : e.page > 0 ? (
-                  <span>📄 p.{e.page}</span>
+                  </span>
                 ) : (
                   <span
                     onClick={() => showChunkContext(e.chunk_id, e.verbatim_quote)}
@@ -57,6 +62,24 @@ export default function EvidencePanel({ evidence, taskId }: { evidence: Evidence
           ))}
         </div>
       )}
+
+      {/* Screenshot dialog */}
+      <Dialog open={screenshotPage !== null} onOpenChange={(open) => { if (!open) setScreenshotPage(null); }}>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-auto">
+          <DialogHeader>
+            <DialogTitle>📄 第 {screenshotPage} 页截图</DialogTitle>
+            <DialogDescription>任务 {taskId} — 来源页面 {screenshotPage}</DialogDescription>
+          </DialogHeader>
+          {screenshotPage && taskId && (
+            <img
+              src={`/api/files/${taskId}/screenshot?page=${screenshotPage}`}
+              alt={`第 ${screenshotPage} 页截图`}
+              className="w-full border rounded"
+              style={{ maxHeight: '70vh', objectFit: 'contain' }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

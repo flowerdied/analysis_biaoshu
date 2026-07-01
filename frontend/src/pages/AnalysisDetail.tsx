@@ -14,7 +14,7 @@ import HiddenRequirementCard from '@/components/analysis/HiddenRequirementCard';
 
 import WrongDimensionCard from '@/components/feedback/WrongDimensionCard';
 import MissedDimensionForm from '@/components/feedback/MissedDimensionForm';
-import { submitFeedback, approvePatterns, createSelfAudit, getSelfAudit } from '@/api/client';
+import { submitFeedback, approvePatterns, createSelfAudit, getSelfAudit, extractStandards, createExperience } from '@/api/client';
 import type { DimensionFinding, CandidatePattern, SelfAuditTaskInfo, AuditMatch } from '@/types';
 
 export default function AnalysisDetail() {
@@ -65,6 +65,54 @@ export default function AnalysisDetail() {
   const [saSubmitting, setSaSubmitting] = useState(false);
   const [saError, setSaError] = useState<string | null>(null);
   const enterpriseInputRef = useRef<HTMLInputElement>(null);
+
+  // ── 提炼标准 ──────────────────────────────────────
+  const [extractingStandards, setExtractingStandards] = useState(false);
+  const [extractedStandards, setExtractedStandards] = useState<Array<{ standard: string; source: string; category: string }>>([]);
+  const [standardsError, setStandardsError] = useState<string | null>(null);
+  const [savingStandardIds, setSavingStandardIds] = useState<Set<number>>(new Set());
+
+  const handleExtractStandards = async () => {
+    if (!task?.report) return;
+    setExtractingStandards(true);
+    setStandardsError(null);
+    try {
+      const result = await extractStandards({
+        dimensions: task.report.dimensions || [],
+        hidden_dimensions: task.report.hidden_dimensions || [],
+      });
+      setExtractedStandards(result.standards);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : '提取失败';
+      setStandardsError(msg);
+    } finally {
+      setExtractingStandards(false);
+    }
+  };
+
+  const handleSaveStandard = async (index: number) => {
+    const s = extractedStandards[index];
+    if (!s) return;
+    setSavingStandardIds(prev => new Set(prev).add(index));
+    try {
+      await createExperience({ standard: s.standard, source: s.source, category: s.category });
+      setSavingStandardIds(prev => {
+        const next = new Set(prev);
+        next.delete(index);
+        return next;
+      });
+      // Mark as saved visually
+      setExtractedStandards(prev => prev.map((item, i) => i === index ? { ...item, saved: true as any } : item));
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : '保存失败';
+      alert('保存失败: ' + msg);
+      setSavingStandardIds(prev => {
+        const next = new Set(prev);
+        next.delete(index);
+        return next;
+      });
+    }
+  };
 
   const handleStartSelfAudit = async () => {
     if (!taskId || enterpriseFiles.length === 0) return;
@@ -156,6 +204,84 @@ export default function AnalysisDetail() {
               .map(d => ({ dimension_name: d.dimension_name, category: d.category }))
             }
           />
+        </div>
+      )}
+
+      {/* 🧠 提炼标准 */}
+      {task.status === 'completed' && task.report && (
+        <div className="mt-6">
+          <h3 className="font-semibold text-sm text-gray-700 mb-3 flex items-center gap-1.5">
+            🧠 提炼标准
+          </h3>
+
+          {extractedStandards.length === 0 && (
+            <div className="border-2 border-dashed rounded-lg p-4 text-center border-gray-300">
+              <p className="text-sm text-gray-500 mb-3">
+                从本次分析结果中提炼可复用的"当...应..."标准，沉淀到经验知识库
+              </p>
+              <Button
+                size="sm"
+                className="bg-purple-600 hover:bg-purple-700"
+                onClick={handleExtractStandards}
+                disabled={extractingStandards}
+              >
+                {extractingStandards ? '提炼中...' : '🧠 从本次分析提炼标准'}
+              </Button>
+              {standardsError && (
+                <p className="text-xs text-red-500 mt-2">{standardsError}</p>
+              )}
+            </div>
+          )}
+
+          {extractedStandards.length > 0 && (
+            <div>
+              <p className="text-xs text-gray-400 mb-2">已提炼 {extractedStandards.length} 条标准</p>
+              <div className="space-y-2">
+                {extractedStandards.map((s, i) => {
+                  const saved = (s as any).saved;
+                  return (
+                    <Card key={i} className={saved ? 'bg-green-50/40' : ''}>
+                      <CardContent className="p-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm text-gray-800">{s.standard}</p>
+                            <p className="text-xs text-gray-400 mt-1">
+                              {s.source && <span>来源: {s.source}</span>}
+                              {s.source && s.category && <span className="mx-1">·</span>}
+                              {s.category && <span>分类: {s.category}</span>}
+                            </p>
+                          </div>
+                          {saved ? (
+                            <span className="text-xs text-green-600 flex-shrink-0 mt-1">✅ 已保存</span>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="text-xs flex-shrink-0"
+                              onClick={() => handleSaveStandard(i)}
+                              disabled={savingStandardIds.has(i)}
+                            >
+                              {savingStandardIds.has(i) ? '保存中...' : '💾 保存到知识库'}
+                            </Button>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+              <div className="mt-3 flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExtractStandards}
+                  disabled={extractingStandards}
+                >
+                  {extractingStandards ? '提炼中...' : '🔄 重新提炼'}
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

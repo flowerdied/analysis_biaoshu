@@ -107,3 +107,9 @@ export async function createSelfAudit(taskId: string, files: File[]): Promise<im
 export async function getSelfAudit(taskId: string): Promise<import('@/types').SelfAuditTaskInfo> {
   return request(`/analysis/${taskId}/self-audit`);
 }
+
+// ---- Standards Extraction ----
+
+export async function extractStandards(reportData: any): Promise<{ standards: Array<{ standard: string; source: string; category: string }> }> {
+  return request('/standards/extract', { method: 'POST', body: JSON.stringify(reportData) });
+}

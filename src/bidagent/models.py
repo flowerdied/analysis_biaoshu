@@ -124,10 +124,9 @@ class AuditReport(BaseModel):
 
 
 class ExperienceStandard(BaseModel):
-    """经验知识库条目:什么情况下应怎么做。主存储=SQLite,语义检索=Chroma。"""
-    id: str = ""                               # E1, E2, ...(自动生成)
-    scenario: str                              # 什么情况下/触发条件
-    action: str                                # 应该怎么做/应标应对
+    """经验知识库条目:标准格式为'当……,应……'。"""
+    id: str = ""
+    standard: str = ""                         # 经验知识(格式:当……,应……)
     source: str = ""                           # 来源依据(法条/案例/经验)
     category: str = ""                         # 分类(资质/商务/技术/法律/风险)
     tags: list[str] = Field(default_factory=list)

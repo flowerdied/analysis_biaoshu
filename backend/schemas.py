@@ -115,8 +115,7 @@ class SelfAuditTaskInfo(BaseModel):
 
 class ExperienceItem(BaseModel):
     id: str
-    scenario: str
-    action: str
+    standard: str
     source: str = ""
     category: str = ""
     tags: list[str] = Field(default_factory=list)
@@ -124,15 +123,13 @@ class ExperienceItem(BaseModel):
     updated_at: str = ""
 
 class ExperienceCreate(BaseModel):
-    scenario: str
-    action: str
+    standard: str
     source: str = ""
     category: str = ""
     tags: list[str] = Field(default_factory=list)
 
 class ExperienceUpdate(BaseModel):
-    scenario: str | None = None
-    action: str | None = None
+    standard: str | None = None
     source: str | None = None
     category: str | None = None
     tags: list[str] | None = None

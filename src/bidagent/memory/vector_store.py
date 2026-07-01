@@ -22,8 +22,7 @@ class ExperienceStore:
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS experience_standards (
                     id TEXT PRIMARY KEY,
-                    scenario TEXT NOT NULL,
-                    action TEXT NOT NULL,
+                    standard TEXT NOT NULL,
                     source TEXT DEFAULT '',
                     category TEXT DEFAULT '',
                     tags TEXT DEFAULT '[]',
@@ -34,9 +33,9 @@ class ExperienceStore:
 
     def _row_to_model(self, row) -> ExperienceStandard:
         return ExperienceStandard(
-            id=row[0], scenario=row[1], action=row[2], source=row[3],
-            category=row[4], tags=json.loads(row[5] or "[]"),
-            created_at=row[6], updated_at=row[7],
+            id=row[0], standard=row[1], source=row[2],
+            category=row[3], tags=json.loads(row[4] or "[]"),
+            created_at=row[5], updated_at=row[6],
         )
 
     def list_all(self, category: str | None = None, search: str = "") -> list[ExperienceStandard]:
@@ -47,8 +46,8 @@ class ExperienceStore:
             if category:
                 sql += " WHERE category = ?"; params = (category,)
             if search:
-                sql += (" WHERE" if "WHERE" not in sql else " AND") + " (scenario LIKE ? OR action LIKE ?)"
-                params += (f"%{search}%", f"%{search}%")
+                sql += (" WHERE" if "WHERE" not in sql else " AND") + " (standard LIKE ?)"
+                params += (f"%{search}%",)
             sql += " ORDER BY id"
             rows = conn.execute(sql, params).fetchall()
         return [self._row_to_model(r) for r in rows]
@@ -69,11 +68,11 @@ class ExperienceStore:
         entry.updated_at = now
         with sqlite3.connect(self._db_path) as conn:
             conn.execute(
-                "INSERT OR REPLACE INTO experience_standards(id, scenario, action, source, category, tags, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?)",
-                (entry.id, entry.scenario, entry.action, entry.source, entry.category,
+                "INSERT OR REPLACE INTO experience_standards(id, standard, source, category, tags, created_at, updated_at) VALUES(?,?,?,?,?,?,?)",
+                (entry.id, entry.standard, entry.source, entry.category,
                  json.dumps(entry.tags, ensure_ascii=False), entry.created_at, entry.updated_at))
         # 同步到 Chroma
-        self._sync_chroma(entry.id, f"{entry.scenario} → {entry.action}", {"category": entry.category, "id": entry.id})
+        self._sync_chroma(entry.id, entry.standard, {"category": entry.category, "id": entry.id})
         logger.info("经验条目 %s 已创建", entry.id)
         return entry
 
@@ -86,10 +85,10 @@ class ExperienceStore:
         entry.created_at = existing.created_at
         with sqlite3.connect(self._db_path) as conn:
             conn.execute(
-                "UPDATE experience_standards SET scenario=?, action=?, source=?, category=?, tags=?, updated_at=? WHERE id=?",
-                (entry.scenario, entry.action, entry.source, entry.category,
+                "UPDATE experience_standards SET standard=?, source=?, category=?, tags=?, updated_at=? WHERE id=?",
+                (entry.standard, entry.source, entry.category,
                  json.dumps(entry.tags, ensure_ascii=False), entry.updated_at, entry.id))
-        self._sync_chroma(entry.id, f"{entry.scenario} → {entry.action}", {"category": entry.category, "id": entry.id})
+        self._sync_chroma(entry.id, entry.standard, {"category": entry.category, "id": entry.id})
         logger.info("经验条目 %s 已更新", entry.id)
         return entry
 
@@ -131,7 +130,7 @@ class ExperienceStore:
             ids = (results.get("ids") or [[]])[0]
             docs = (results.get("documents") or [[]])[0]
             metas = (results.get("metadatas") or [[]])[0]
-            return [{"id": i, "scenario": d, "meta": m} for i, d, m in zip(ids, docs, metas)]
+            return [{"id": i, "standard": d, "meta": m} for i, d, m in zip(ids, docs, metas)]
         except Exception:
             logger.warning("Chroma 搜索失败", exc_info=True)
             return []
@@ -140,7 +139,7 @@ class ExperienceStore:
     def add_experience(self, text: str, meta: dict | None = None) -> None:
         """旧接口:添加自由文本经验(转为 ExperienceStandard)。"""
         entry = ExperienceStandard(
-            scenario=text[:200], action=text,
+            standard=text,
             source=meta.get("source", "") if meta else "",
             tags=list(meta.values()) if meta else [],
         )
@@ -149,7 +148,7 @@ class ExperienceStore:
     def query_experience(self, query: str, k: int = 3) -> list[str]:
         """旧接口:语义搜索返回文本列表(向后兼容)。"""
         results = self.search(query, k)
-        return [r["scenario"] for r in results]
+        return [r["standard"] for r in results]
 
     def get_all_experiences(self) -> list[str]:
         """返回向量库中所有经验文本（用于 LLM 全局判断重要度）。"""

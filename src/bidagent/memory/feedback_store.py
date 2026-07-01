@@ -36,7 +36,21 @@ def _parse_patterns_from_text(text: str) -> list[CandidatePattern]:
     except (json.JSONDecodeError, TypeError):
         pass
 
-    # 2) 正则兜底：匹配 "dimension_name: ..." 块
+    # 2) 正则兜底：匹配 "standard" 或 "当...应..." 格式（经验知识格式）
+    for m in re.finditer(r'(?:standard|当)[:：]?\s*(当[^,]*，\s*应[^。\n]*[。]?)', text, re.IGNORECASE):
+        standard_text = m.group(1)
+        if standard_text not in [p.dimension_name for p in patterns]:
+            patterns.append(CandidatePattern(
+                dimension_name=standard_text,
+                find_hints=[],
+                locate_in=[],
+                reason="经验知识: " + standard_text[:80],
+            ))
+    if patterns:
+        logger.info("从'当...应...'格式解析到 %d 条经验知识", len(patterns))
+        return patterns
+
+    # 3) 正则兜底：匹配 "dimension_name: ..." 块
     blocks = re.split(r'\n(?=\d+\.|•|- |\*\*)', text)
     for block in blocks:
         name_m = re.search(r'(?:dimension_name|维度名|候选规律)[:：]\s*(.+?)(?:\n|$)', block)
@@ -70,6 +84,8 @@ def extract_candidate_patterns(feedback: Feedback, llm: LLMClient) -> list[Candi
         "你是招标分析复盘专家。下面是用户对一份标书分析结果的反馈（漏掉的/错误的维度）。\n"
         "请把反馈提炼成【可复用的候选规律】，每条给出：dimension_name（维度名）、"
         "find_hints（典型标志词列表）、locate_in（应在哪些章节/表类型找）、reason（为何重要）。\n"
+        "此外，请把反馈提炼成可复用的经验知识，每条格式为\"当[情况/条件],应[怎么做/要求]\"。\n"
+        "同时给出来源(source)、分类(category)、标签(tags)。\n"
         "只输出确有规律的内容，不要臆造。\n\n"
         f"漏掉的维度: {missed}\n"
         f"错误的维度: {wrong}\n"

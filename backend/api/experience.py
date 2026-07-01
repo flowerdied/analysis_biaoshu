@@ -26,7 +26,7 @@ async def get_experience(exp_id: str, request: Request):
 
 @router.post("", response_model=ExperienceItem)
 async def create_experience(body: ExperienceCreate, request: Request):
-    entry = ExperienceStandard(scenario=body.scenario, action=body.action,
+    entry = ExperienceStandard(standard=body.standard,
                                 source=body.source, category=body.category, tags=body.tags)
     result = _store(request).add(entry)
     return ExperienceItem(**result.model_dump())
@@ -36,8 +36,7 @@ async def update_experience(exp_id: str, body: ExperienceUpdate, request: Reques
     entry = _store(request).get_by_id(exp_id)
     if not entry:
         raise HTTPException(404, "不存在")
-    if body.scenario is not None: entry.scenario = body.scenario
-    if body.action is not None: entry.action = body.action
+    if body.standard is not None: entry.standard = body.standard
     if body.source is not None: entry.source = body.source
     if body.category is not None: entry.category = body.category
     if body.tags is not None: entry.tags = body.tags

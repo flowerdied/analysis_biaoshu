@@ -194,8 +194,7 @@ export interface SelfAuditSSEProgressEvent {
 
 export interface ExperienceItem {
   id: string;
-  scenario: string;
-  action: string;
+  standard: string;
   source: string;
   category: string;
   tags: string[];
@@ -204,8 +203,7 @@ export interface ExperienceItem {
 }
 
 export interface ExperienceCreate {
-  scenario: string;
-  action: string;
+  standard: string;
   source?: string;
   category?: string;
   tags?: string[];

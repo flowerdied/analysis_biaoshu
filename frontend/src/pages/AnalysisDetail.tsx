@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import ProgressPanel from '@/components/analysis/ProgressPanel';
 import ReportSummary from '@/components/analysis/ReportSummary';
+import ExperiencePanel from '@/components/analysis/ExperiencePanel';
 import HitDimensionCard from '@/components/analysis/HitDimensionCard';
 import HiddenRequirementCard from '@/components/analysis/HiddenRequirementCard';
 
@@ -145,6 +146,18 @@ export default function AnalysisDetail() {
         conflicts={task.report?.conflicts?.length || 0}
       />
 
+
+      {/* 📝 Experience Knowledge Base */}
+      {task.status === 'completed' && (
+        <div className="mt-6">
+          <ExperiencePanel
+            contextDimensions={(task.report?.dimensions || [])
+              .filter(d => d.found)
+              .map(d => ({ dimension_name: d.dimension_name, category: d.category }))
+            }
+          />
+        </div>
+      )}
 
       {/* ✅ Hit dimensions */}
       <div className="mt-6">

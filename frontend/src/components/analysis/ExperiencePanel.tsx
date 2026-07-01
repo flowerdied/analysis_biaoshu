@@ -20,16 +20,14 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 interface ExperienceFormData {
-  scenario: string;
-  action: string;
+  standard: string;
   source: string;
   category: string;
   tagsInput: string;
 }
 
 const emptyForm = (): ExperienceFormData => ({
-  scenario: '',
-  action: '',
+  standard: '',
   source: '',
   category: '商务',
   tagsInput: '',
@@ -37,19 +35,24 @@ const emptyForm = (): ExperienceFormData => ({
 
 function fillForm(item: ExperienceItem): ExperienceFormData {
   return {
-    scenario: item.scenario,
-    action: item.action,
+    standard: item.standard,
     source: item.source || '',
     category: item.category || '商务',
     tagsInput: (item.tags || []).join(', '),
   };
 }
 
-export default function ExperiencePanel() {
+interface ExperiencePanelProps {
+  /** Optional context from the current analysis for filtering suggestions. */
+  contextDimensions?: { dimension_name: string; category: string }[];
+  contextCategory?: string;
+}
+
+export default function ExperiencePanel({ contextDimensions, contextCategory }: ExperiencePanelProps) {
   const [items, setItems] = useState<ExperienceItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('全部');
+  const [categoryFilter, setCategoryFilter] = useState(contextCategory && contextCategory !== '全部' ? contextCategory : '全部');
 
   // dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -89,10 +92,9 @@ export default function ExperiencePanel() {
   };
 
   const handleSave = async () => {
-    if (!form.scenario.trim() || !form.action.trim()) return;
+    if (!form.standard.trim()) return;
     const payload: ExperienceCreate = {
-      scenario: form.scenario.trim(),
-      action: form.action.trim(),
+      standard: form.standard.trim(),
       source: form.source.trim() || undefined,
       category: form.category || undefined,
       tags: form.tagsInput
@@ -115,8 +117,8 @@ export default function ExperiencePanel() {
     }
   };
 
-  const handleDelete = async (id: string, scenario: string) => {
-    if (!confirm(`确定删除经验「${scenario.slice(0, 40)}」?`)) return;
+  const handleDelete = async (id: string, standard: string) => {
+    if (!confirm(`确定删除经验「${standard.slice(0, 40)}」?`)) return;
     try {
       await deleteExperience(id);
       fetchItems();
@@ -143,7 +145,7 @@ export default function ExperiencePanel() {
       {/* Search & Filter */}
       <div className="flex gap-2 mb-3">
         <Input
-          placeholder="搜索场景/措施..."
+          placeholder="搜索经验（关键词）..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="h-8 text-sm flex-1"
@@ -161,6 +163,26 @@ export default function ExperiencePanel() {
         </Select>
       </div>
 
+      {/* Context hint: relevant dimensions from current analysis */}
+      {contextDimensions && contextDimensions.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-1 items-center">
+          <span className="text-[10px] text-gray-400 mr-1">相关维度:</span>
+          {contextDimensions.slice(0, 6).map((d, i) => (
+            <button
+              key={i}
+              className="text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded hover:bg-amber-100 cursor-pointer border border-amber-200"
+              title={`搜索: ${d.dimension_name}`}
+              onClick={() => { setSearch(d.dimension_name); if (d.category) setCategoryFilter(d.category); }}
+            >
+              {d.dimension_name}
+            </button>
+          ))}
+          {contextDimensions.length > 6 && (
+            <span className="text-[10px] text-gray-400">+{contextDimensions.length - 6} 更多</span>
+          )}
+        </div>
+      )}
+
       {/* List */}
       {isLoading && <p className="text-sm text-gray-400 py-4 text-center">加载中...</p>}
 
@@ -176,11 +198,8 @@ export default function ExperiencePanel() {
             <CardContent className="p-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-gray-800 truncate" title={item.scenario}>
-                    {item.scenario}
-                  </p>
-                  <p className="text-sm text-gray-600 mt-0.5 line-clamp-2" title={item.action}>
-                    ➡️ {item.action}
+                  <p className="text-sm text-gray-800 leading-relaxed line-clamp-3" title={item.standard}>
+                    {item.standard}
                   </p>
                 </div>
                 <div className="flex gap-1 shrink-0">
@@ -196,7 +215,7 @@ export default function ExperiencePanel() {
                     variant="ghost"
                     size="sm"
                     className="h-6 text-xs px-2 text-red-500"
-                    onClick={() => handleDelete(item.id, item.scenario)}
+                    onClick={() => handleDelete(item.id, item.standard)}
                   >
                     🗑
                   </Button>
@@ -238,21 +257,12 @@ export default function ExperiencePanel() {
           </DialogHeader>
           <div className="space-y-3">
             <div>
-              <label className="text-sm font-medium">场景 *</label>
+              <label className="text-sm font-medium">经验知识 *（格式：当……，应……）</label>
               <Textarea
-                value={form.scenario}
-                onChange={(e) => setForm((f) => ({ ...f, scenario: e.target.value }))}
-                placeholder="例如：评标办法要求提供类似项目业绩"
-                rows={2}
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium">措施 *</label>
-              <Textarea
-                value={form.action}
-                onChange={(e) => setForm((f) => ({ ...f, action: e.target.value }))}
-                placeholder="例如：在技术标中附上近3年同类项目合同扫描件及验收报告"
-                rows={2}
+                value={form.standard}
+                onChange={(e) => setForm((f) => ({ ...f, standard: e.target.value }))}
+                placeholder="例如：当评标办法要求提供类似项目业绩时，应在技术标中附上近3年同类项目合同扫描件及验收报告。"
+                rows={3}
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -296,7 +306,7 @@ export default function ExperiencePanel() {
             </Button>
             <Button
               onClick={handleSave}
-              disabled={saving || !form.scenario.trim() || !form.action.trim()}
+              disabled={saving || !form.standard.trim()}
             >
               {editingItem ? '保存修改' : '保存经验'}
             </Button>

@@ -189,3 +189,24 @@ export interface SelfAuditSSEProgressEvent {
   message: string;
   percent: number;
 }
+
+// ---- Experience Knowledge Base ----
+
+export interface ExperienceItem {
+  id: string;
+  scenario: string;
+  action: string;
+  source: string;
+  category: string;
+  tags: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ExperienceCreate {
+  scenario: string;
+  action: string;
+  source?: string;
+  category?: string;
+  tags?: string[];
+}

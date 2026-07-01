@@ -69,6 +69,31 @@ export async function deleteDimension(id: string): Promise<{ ok: boolean }> {
   return request(`/dimensions/${id}`, { method: 'DELETE' });
 }
 
+// ---- Experience Knowledge Base ----
+
+export async function listExperience(params?: { category?: string; search?: string }): Promise<import('@/types').ExperienceItem[]> {
+  const qs = new URLSearchParams();
+  if (params?.category) qs.set('category', params.category);
+  if (params?.search) qs.set('search', params.search);
+  return request(`/experience?${qs}`);
+}
+
+export async function getExperience(id: string): Promise<import('@/types').ExperienceItem> {
+  return request(`/experience/${id}`);
+}
+
+export async function createExperience(data: import('@/types').ExperienceCreate): Promise<import('@/types').ExperienceItem> {
+  return request('/experience', { method: 'POST', body: JSON.stringify(data) });
+}
+
+export async function updateExperience(id: string, data: Partial<import('@/types').ExperienceCreate>): Promise<import('@/types').ExperienceItem> {
+  return request(`/experience/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+}
+
+export async function deleteExperience(id: string): Promise<{ ok: boolean }> {
+  return request(`/experience/${id}`, { method: 'DELETE' });
+}
+
 // ---- Self-Audit (Step 3, nested under analysis) ----
 
 export async function createSelfAudit(taskId: string, files: File[]): Promise<import('@/types').SelfAuditTaskInfo> {

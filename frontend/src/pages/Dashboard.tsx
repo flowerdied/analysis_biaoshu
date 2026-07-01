@@ -1,6 +1,7 @@
 import TaskList from '@/components/dashboard/TaskList';
 import UploadDialog from '@/components/dashboard/UploadDialog';
 import DimensionLibrary from '@/components/dimensions/DimensionLibrary';
+import ExperiencePanel from '@/components/analysis/ExperiencePanel';
 
 export default function Dashboard() {
   return (
@@ -12,8 +13,9 @@ export default function Dashboard() {
         </div>
         <TaskList />
       </div>
-      <div>
+      <div className="space-y-6">
         <DimensionLibrary />
+        <ExperiencePanel />
       </div>
     </div>
   );

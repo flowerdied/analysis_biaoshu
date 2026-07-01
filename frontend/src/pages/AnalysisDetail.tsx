@@ -10,7 +10,7 @@ import ProgressPanel from '@/components/analysis/ProgressPanel';
 import ReportSummary from '@/components/analysis/ReportSummary';
 import HitDimensionCard from '@/components/analysis/HitDimensionCard';
 import HiddenRequirementCard from '@/components/analysis/HiddenRequirementCard';
-import ExperiencePanel from '@/components/analysis/ExperiencePanel';
+
 import WrongDimensionCard from '@/components/feedback/WrongDimensionCard';
 import MissedDimensionForm from '@/components/feedback/MissedDimensionForm';
 import { submitFeedback, approvePatterns, createSelfAudit, getSelfAudit } from '@/api/client';
@@ -145,7 +145,6 @@ export default function AnalysisDetail() {
         conflicts={task.report?.conflicts?.length || 0}
       />
 
-      <ExperiencePanel experiences={task.report?.experiences_used || []} />
 
       {/* ✅ Hit dimensions */}
       <div className="mt-6">

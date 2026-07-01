@@ -132,3 +132,18 @@ class ExperienceStandard(BaseModel):
     tags: list[str] = Field(default_factory=list)
     created_at: str = ""
     updated_at: str = ""
+
+
+class AnalysisRecord(BaseModel):
+    """分析历史记录:关联每次分析与其产出的经验/标准。"""
+    task_id: str                        # 分析任务 id
+    doc_names: list[str] = Field(default_factory=list)
+    created_at: str = ""
+    status: str = "completed"           # completed / failed
+    dimension_hits: int = 0            # 命中维度数
+    dimension_total: int = 0           # 总维度数
+    hidden_count: int = 0              # 隐藏要求数
+    output_dir: str = ""               # 产物目录
+    linked_experience_ids: list[str] = Field(default_factory=list)   # 关联经验 ID
+    linked_standard_ids: list[str] = Field(default_factory=list)     # 关联标准 ID
+    report_summary: str = ""           # 报告摘要

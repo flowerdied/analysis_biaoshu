@@ -2,9 +2,19 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { Evidence } from '@/types';
 
-export default function EvidencePanel({ evidence }: { evidence: Evidence[] }) {
+export default function EvidencePanel({ evidence, taskId }: { evidence: Evidence[]; taskId?: string }) {
   const [show, setShow] = useState(false);
+  const [chunkPopover, setChunkPopover] = useState<string | null>(null);
   if (!evidence || evidence.length === 0) return null;
+
+  const showChunkContext = (chunkId: string, quote: string) => {
+    if (chunkPopover === chunkId) {
+      setChunkPopover(null);
+    } else {
+      setChunkPopover(chunkId);
+    }
+  };
+
   return (
     <div>
       <Button variant="link" size="sm" className="text-xs text-blue-600 p-0 h-auto" onClick={() => setShow(!show)}>
@@ -16,13 +26,33 @@ export default function EvidencePanel({ evidence }: { evidence: Evidence[] }) {
             <div key={i} className="bg-gray-50 rounded p-2 text-xs">
               <p className="text-gray-700 italic">"{e.verbatim_quote}"</p>
               <p className="text-gray-400 mt-1 flex items-center gap-1.5 flex-wrap">
-                {e.page > 0
-                  ? <span>📄 p.{e.page}</span>
-                  : <span>📍 {e.chunk_id || '(未知)'}</span>
-                }
+                {e.page > 0 && taskId ? (
+                  <a
+                    href={`/api/files/${taskId}/source#page=${e.page}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-600 hover:underline cursor-pointer"
+                  >
+                    📄 第 {e.page} 页
+                  </a>
+                ) : e.page > 0 ? (
+                  <span>📄 p.{e.page}</span>
+                ) : (
+                  <span
+                    onClick={() => showChunkContext(e.chunk_id, e.verbatim_quote)}
+                    className="text-gray-600 cursor-pointer hover:underline"
+                  >
+                    📍 段落块 {e.chunk_id || '(未知)'}
+                  </span>
+                )}
                 {e.section_path && <span className="text-gray-300">·</span>}
                 {e.section_path && <span>📂 {e.section_path}</span>}
               </p>
+              {chunkPopover === e.chunk_id && (
+                <div className="mt-1.5 p-2 bg-white border border-gray-200 rounded text-xs text-gray-600 whitespace-pre-wrap max-h-32 overflow-auto">
+                  {e.verbatim_quote}
+                </div>
+              )}
             </div>
           ))}
         </div>

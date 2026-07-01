@@ -50,7 +50,21 @@ async def create_analysis(
         doc_names.append(safe_name)
 
     out_dir = os.environ.get("BIDAGENT_OUTPUT_DIR", "output")
-    task = task_store.create_task(doc_names)
+
+    # 持久化源文件到 output/{task_id_hex}/source/ 供后续文件服务访问
+    import uuid
+    temp_task_id = uuid.uuid4().hex[:12]
+    source_dir = Path(out_dir) / temp_task_id / "source"
+    source_dir.mkdir(parents=True, exist_ok=True)
+    source_subdir = ""
+    for fp in file_paths:
+        src = Path(fp)
+        dest_persist = source_dir / src.name
+        if not dest_persist.exists():
+            shutil.copy2(fp, str(dest_persist))
+    source_subdir = str(source_dir.resolve())
+
+    task = task_store.create_task(doc_names, source_dir=source_subdir)
     background_tasks.add_task(_run_analysis_bg, pipeline_svc, task.task_id, file_paths, out_dir, tmp_dir)
 
     return AnalysisCreateResponse(task_id=task.task_id)

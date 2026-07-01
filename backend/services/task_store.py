@@ -36,10 +36,10 @@ class TaskStore:
         raw = {k: v.model_dump() for k, v in self._self_audit_tasks.items()}
         self._self_audit_index_path.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    def create_task(self, doc_names: list[str]) -> TaskInfo:
+    def create_task(self, doc_names: list[str], source_dir: str = "") -> TaskInfo:
         task_id = uuid.uuid4().hex[:12]
         now = datetime.now(timezone.utc).isoformat()
-        t = TaskInfo(task_id=task_id, doc_names=doc_names, created_at=now, status="queued")
+        t = TaskInfo(task_id=task_id, doc_names=doc_names, created_at=now, status="queued", source_dir=source_dir)
         self._tasks[task_id] = t
         self._save_index()
         return t

@@ -208,3 +208,19 @@ export interface ExperienceCreate {
   category?: string;
   tags?: string[];
 }
+
+// ---- Analysis History ----
+
+export interface AnalysisRecord {
+  task_id: string;
+  doc_names: string[];
+  created_at: string;
+  status: string;
+  dimension_hits: number;
+  dimension_total: number;
+  hidden_count: number;
+  output_dir: string;
+  linked_experience_ids: string[];
+  linked_standard_ids: string[];
+  report_summary: string;
+}

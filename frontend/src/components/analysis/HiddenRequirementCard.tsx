@@ -9,7 +9,7 @@ const RISK_COLORS: Record<string, string> = {
   '正常': 'bg-green-100 text-green-700',
 };
 
-export default function HiddenRequirementCard({ item }: { item: HiddenRequirement }) {
+export default function HiddenRequirementCard({ item, taskId }: { item: HiddenRequirement; taskId?: string }) {
   return (
     <Card className="border-yellow-400 bg-yellow-50/60">
       <CardContent className="p-4">
@@ -40,7 +40,7 @@ export default function HiddenRequirementCard({ item }: { item: HiddenRequiremen
                 <p className="mb-1">
                   📎 依据 {item.evidence.length > 1 ? `（${item.evidence.length} 处）` : ''}
                 </p>
-                <EvidencePanel evidence={item.evidence || []} />
+                <EvidencePanel evidence={item.evidence || []} taskId={taskId} />
               </div>
             )}
           </div>

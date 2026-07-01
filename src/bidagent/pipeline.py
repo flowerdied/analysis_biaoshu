@@ -1,5 +1,7 @@
 import logging
+import os
 from typing import Callable
+from datetime import datetime, timezone
 from pathlib import Path
 from bidagent.models import Report, DimensionFinding, Feedback, CandidatePattern, EnterpriseCapability, AuditReport
 from bidagent.llm.client import LLMClient
@@ -138,6 +140,24 @@ def analyze(
         report.summary = str(run_dir)  # 记下落盘位置,方便回查
 
     _progress("complete", "分析完成", 100)
+
+    # 保存分析历史
+    try:
+        from bidagent.memory.analysis_history import AnalysisHistoryStore
+        from bidagent.models import AnalysisRecord
+        hist = AnalysisHistoryStore(db_path or DB_PATH)
+        hist.save(AnalysisRecord(
+            task_id=report.doc_id or f"run_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}",
+            doc_names=[os.path.basename(p) for p in paths],
+            dimension_hits=sum(1 for d in report.dimensions if d.found),
+            dimension_total=len(report.dimensions),
+            hidden_count=len(report.hidden_dimensions),
+            output_dir=out_dir or "",
+            report_summary=f"命中 {sum(1 for d in report.dimensions if d.found)}/{len(report.dimensions)}, 隐藏要求 {len(report.hidden_dimensions)}",
+        ))
+    except Exception:
+        logger.warning("分析历史保存失败(已忽略)", exc_info=True)
+
     return report
 
 

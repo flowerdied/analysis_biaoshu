@@ -10,9 +10,10 @@ const RISK_COLORS: Record<string, string> = {
   '正常': 'bg-green-100 text-green-700',
 };
 
-export default function HitDimensionCard({ dim, onMarkWrong }: {
+export default function HitDimensionCard({ dim, onMarkWrong, taskId }: {
   dim: DimensionFinding;
   onMarkWrong?: (dim: DimensionFinding) => void;
+  taskId?: string;
 }) {
   return (
     <Card className="border-green-200 bg-green-50/30">
@@ -28,12 +29,23 @@ export default function HitDimensionCard({ dim, onMarkWrong }: {
             <p className="text-sm text-gray-800 font-medium mt-1">{dim.value || '(无具体值)'}</p>
             {dim.evidence && dim.evidence.length > 0 && (
               <p className="text-xs text-gray-500 mt-0.5">
-                📄 p.{dim.evidence[0].page}
+                {dim.evidence[0].page > 0 && taskId ? (
+                  <a
+                    href={`/api/files/${taskId}/source#page=${dim.evidence[0].page}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-600 hover:underline cursor-pointer"
+                  >
+                    📄 第 {dim.evidence[0].page} 页
+                  </a>
+                ) : (
+                  <span>📄 p.{dim.evidence[0].page}</span>
+                )}
                 {dim.evidence[0].section_path ? ` · 📂 ${dim.evidence[0].section_path}` : ''}
                 {dim.evidence.length > 1 ? ` 等 ${dim.evidence.length} 处` : ''}
               </p>
             )}
-            <EvidencePanel evidence={dim.evidence || []} />
+            <EvidencePanel evidence={dim.evidence || []} taskId={taskId} />
           </div>
           {onMarkWrong && (
             <Button variant="outline" size="sm" className="text-xs border-red-300 text-red-600 hover:bg-red-50 flex-shrink-0 ml-3"

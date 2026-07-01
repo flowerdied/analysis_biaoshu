@@ -18,6 +18,7 @@ class TaskInfo(BaseModel):
     dimension_total: int = 0
     report: Optional[dict] = None
     error: Optional[str] = None
+    source_dir: str = ""  # 持久化的源文件目录
 
 
 class TaskListResponse(BaseModel):

@@ -173,6 +173,7 @@ export default function AnalysisDetail() {
             {hitDims.map(dim => (
               <HitDimensionCard key={dim.dimension_id} dim={dim}
                 onMarkWrong={wrongDims.some(w => w.dim.dimension_id === dim.dimension_id) ? undefined : handleMarkWrong}
+                taskId={taskId}
               />
             ))}
           </div>
@@ -192,7 +193,7 @@ export default function AnalysisDetail() {
           {hiddenExpanded && (
             <div className="space-y-3">
               {task.report.hidden_dimensions.map(item => (
-                <HiddenRequirementCard key={item.dimension_id} item={item} />
+                <HiddenRequirementCard key={item.dimension_id} item={item} taskId={taskId} />
               ))}
             </div>
           )}

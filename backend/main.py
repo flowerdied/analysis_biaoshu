@@ -11,7 +11,7 @@ from bidagent.llm.client import OpenAICompatibleClient
 from bidagent.config import MODEL_MAP, API_BASE, API_KEY, DB_PATH
 
 
-def create_app(task_store=None, sse_manager=None):
+def create_app(task_store=None, sse_manager=None, static_dir=None):
     app = FastAPI(title="标书分析系统", version="0.1.0")
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
     app.state.task_store = task_store or TaskStore(Path("output"))
@@ -36,7 +36,37 @@ def create_app(task_store=None, sse_manager=None):
     app.include_router(history.router)
     app.include_router(files.router)
     app.include_router(standards.router)
+    _mount_spa(app, dist=static_dir)
     return app
+
+
+def _mount_spa(app, dist=None):
+    """托管前端构建产物（frontend/dist）。dist 不存在则跳过（纯 API 模式）。
+
+    - 真实静态文件（含 /assets/*）直接返回；
+    - 其余非 /api 路径回退到 index.html，保证 react-router 前端路由刷新不 404；
+    - /api/* 未匹配的路径返回 404 JSON，而非 index.html。
+    此路由在所有 API router 之后注册，不会吞掉已注册的业务接口。
+    """
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+
+    if dist is None:
+        dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+    dist = Path(dist)
+    if not dist.is_dir():
+        return
+
+    index_html = dist / "index.html"
+
+    @app.get("/{full_path:path}")
+    async def _spa_catch_all(full_path: str):
+        if full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
+        candidate = dist / full_path
+        if candidate.is_file():
+            return FileResponse(str(candidate))
+        return FileResponse(str(index_html))
 
 
 app = create_app()

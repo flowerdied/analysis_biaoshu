@@ -29,7 +29,19 @@ export BIDAGENT_API_KEY=你的_glm_key
 ```
 > 也可用 `BIDAGENT_API_BASE` / `BIDAGENT_TIER1_MODEL` / `BIDAGENT_TIER2_MODEL` / `BIDAGENT_TIER3_MODEL` 单独覆盖端点与三档模型(便宜路由 / 提取 / 审计)。
 
-### 3. 使用方式一：Web 界面（推荐）
+### 3. 一键启动（推荐，局域网多人共用）
+
+1. 复制 `.env.example` 为 `.env`，填入 `BIDAGENT_API_KEY`。
+2. 双击项目根目录的 `start.bat`（首次会自动安装依赖并构建前端）。
+3. 控制台会打印本机局域网链接，如 `http://192.168.x.x:8000`。
+4. **同一办公室局域网内的其他电脑**，浏览器打开该链接即可使用，无需安装任何东西。
+
+> 首次启动若 Windows 弹出防火墙提示，请勾选“专用网络”并允许；或在管理员 PowerShell 执行：
+> `netsh advfirewall firewall add rule name="BidAgent 8000" dir=in action=allow protocol=TCP localport=8000`
+>
+> 修改前端代码后，双击 `rebuild-frontend.bat` 重新构建，再重启 `start.bat`。
+
+### 4. 使用方式一：Web 界面（分别启动前后端，开发用）
 
 **启动后端：**
 ```bash
@@ -51,7 +63,7 @@ npm run dev
 - **报告审阅** — 维度卡片列表，每条带页码溯源+原文证据。逐条标记错误、补充遗漏维度
 - **反馈训练** — 提交反馈后 LLM 提炼候选模式，人工审核批准/拒绝后入库自学习
 
-### 4. 使用方式二：CLI 命令行
+### 5. 使用方式二：CLI 命令行
 ```bash
 bidagent analyze 某招标文件.doc          # 也支持 .pdf / .docx / .xlsx / .xls
 ```
@@ -65,7 +77,7 @@ bidagent analyze 某招标文件.doc          # 也支持 .pdf / .docx / .xlsx /
 - `--out <dir>` —— 中间产物输出根目录(默认 `output`)
 - `--no-persist` —— 不落盘,只打印报告
 
-### 5. 反馈闭环（发现漏了/错了 → 让智能体下次考虑）
+### 6. 反馈闭环（发现漏了/错了 → 让智能体下次考虑）
 ```bash
 bidagent feedback --doc 某招标文件.doc \
   --missed "履约保证金没提取" \
@@ -73,7 +85,7 @@ bidagent feedback --doc 某招标文件.doc \
 ```
 逐条交互:`y`(通过 → 写关系库,**下次 analyze 自动合并进维度库**) / `n`(不通过 → 写向量库软经验) / `s`(跳过)。非交互:`--yes-all` / `--no-all`。
 
-### 6. 旧版 `.doc` / `.xls` 支持
+### 7. 旧版 `.doc` / `.xls` 支持
 - `.doc` 需本机装 **LibreOffice**(或 `export BIDAGENT_SOFFICE=/path/to/soffice.exe`)。
 - `.xls` 用 xlrd,装完即用。
 - 注:Word/Excel/经转换的 .doc 无原生页码,溯源显示"第 0 页 / 章节定位";要真页码用 PDF。

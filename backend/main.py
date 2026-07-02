@@ -1,8 +1,9 @@
 import logging
 import os
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from backend.api import analysis, self_audit as self_audit_api, sse as sse_api, dimensions, tasks as tasks_api, experience as experience_api, history, files, standards
 from backend.services.task_store import TaskStore
 from backend.services.sse_manager import SSEManager
@@ -41,29 +42,31 @@ def create_app(task_store=None, sse_manager=None, static_dir=None):
 
 
 def _mount_spa(app, dist=None):
-    """托管前端构建产物（frontend/dist）。dist 不存在则跳过（纯 API 模式）。
+    """托管前端构建产物（frontend/dist）。dist 不存在或缺 index.html 则跳过（纯 API 模式）。
 
-    - 真实静态文件（含 /assets/*）直接返回；
+    - 真实静态文件（含 /assets/*）直接返回，带路径穿越防护（禁止逃逸出 dist）；
     - 其余非 /api 路径回退到 index.html，保证 react-router 前端路由刷新不 404；
-    - /api/* 未匹配的路径返回 404 JSON，而非 index.html。
+    - /api/* 未匹配的路径返回 404，而非 index.html。
     此路由在所有 API router 之后注册，不会吞掉已注册的业务接口。
     """
-    from fastapi import HTTPException
-    from fastapi.responses import FileResponse
-
     if dist is None:
         dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"
-    dist = Path(dist)
+    dist = Path(dist).resolve()
     if not dist.is_dir():
         return
-
     index_html = dist / "index.html"
+    if not index_html.is_file():
+        return
 
     @app.get("/{full_path:path}")
     async def _spa_catch_all(full_path: str):
         if full_path == "api" or full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Not Found")
-        candidate = dist / full_path
+        candidate = (dist / full_path).resolve()
+        try:
+            candidate.relative_to(dist)  # 拒绝穿越到 dist 之外
+        except ValueError:
+            raise HTTPException(status_code=404, detail="Not Found")
         if candidate.is_file():
             return FileResponse(str(candidate))
         return FileResponse(str(index_html))

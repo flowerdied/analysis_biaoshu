@@ -56,3 +56,16 @@ def test_no_dist_means_api_only_mode(tmp_path):
     with TestClient(app) as c:
         assert c.get("/").status_code == 404  # 未挂载兜底
         assert c.get("/api/analysis/nonexistent").status_code == 404  # API 路由仍正常
+
+
+def test_spa_rejects_path_traversal(tmp_path):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html>SPA</html>", encoding="utf-8")
+    # 秘密文件放在 dist 之外（其父目录），模拟穿越目标
+    secret = tmp_path / "secret.txt"
+    secret.write_text("TOP SECRET", encoding="utf-8")
+    with TestClient(_make_app_with_dist(dist)) as c:
+        # %2e%2e 是编码后的 ..，能绕过客户端归一化真正打到服务端
+        r = c.get("/%2e%2e/secret.txt")
+        assert r.status_code == 404

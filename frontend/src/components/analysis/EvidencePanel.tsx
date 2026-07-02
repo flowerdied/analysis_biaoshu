@@ -12,7 +12,7 @@ export default function EvidencePanel({ evidence, taskId }: { evidence: Evidence
   const [zoom, setZoom] = useState(1.0);
   if (!evidence || evidence.length === 0) return null;
 
-  const showChunkContext = (chunkId: string, quote: string) => {
+  const showChunkContext = (chunkId: string, _quote: string) => {
     if (chunkPopover === chunkId) {
       setChunkPopover(null);
     } else {

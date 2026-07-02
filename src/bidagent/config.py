@@ -1,5 +1,10 @@
 import os
 
+from dotenv import load_dotenv
+
+# 从项目根 .env 加载配置,使 web/CLI 任一入口读取环境变量前都能拿到值
+load_dotenv()
+
 # ---- Provider 开关:deepseek / glm(智谱)。用 BIDAGENT_PROVIDER 切换 ----
 # 各 provider 的默认端点 + 三档模型(便宜路由 tier1 / 提取 tier2 / 审计判断 tier3)。
 # 任一项都可被对应的 BIDAGENT_*_MODEL / BIDAGENT_API_BASE 环境变量覆盖。

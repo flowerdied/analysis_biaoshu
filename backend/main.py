@@ -1,6 +1,11 @@
 import logging
 import os
 from pathlib import Path
+from dotenv import load_dotenv
+
+# 从项目根 .env 加载配置；必须在 bidagent.config 读取环境变量之前执行
+load_dotenv()
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.api import analysis, self_audit as self_audit_api, sse as sse_api, dimensions, tasks as tasks_api, experience as experience_api, history, files, standards

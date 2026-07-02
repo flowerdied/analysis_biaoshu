@@ -94,6 +94,14 @@ export async function deleteExperience(id: string): Promise<{ ok: boolean }> {
   return request(`/experience/${id}`, { method: 'DELETE' });
 }
 
+export async function extractStandards(taskId: string): Promise<{ standards: any[]; message: string }> {
+  return request('/experience/extract-standards', { method: 'POST', body: JSON.stringify({ task_id: taskId }) });
+}
+
+export async function batchSaveToKnowledge(ids: string[]): Promise<{ ok: boolean; saved: number }> {
+  return request('/experience/batch-save', { method: 'POST', body: JSON.stringify({ ids }) });
+}
+
 // ---- Self-Audit (Step 3, nested under analysis) ----
 
 export async function createSelfAudit(taskId: string, files: File[]): Promise<import('@/types').SelfAuditTaskInfo> {
@@ -106,10 +114,4 @@ export async function createSelfAudit(taskId: string, files: File[]): Promise<im
 
 export async function getSelfAudit(taskId: string): Promise<import('@/types').SelfAuditTaskInfo> {
   return request(`/analysis/${taskId}/self-audit`);
-}
-
-// ---- Standards Extraction ----
-
-export async function extractStandards(reportData: any): Promise<{ standards: Array<{ standard: string; source: string; category: string }> }> {
-  return request('/standards/extract', { method: 'POST', body: JSON.stringify(reportData) });
 }

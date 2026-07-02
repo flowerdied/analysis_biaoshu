@@ -95,21 +95,21 @@ class PipelineService:
         ]
         status = "ok" if result else "no_patterns"
 
-        # 经验合成：LLM 从反馈中总结可复用经验 → 写入向量库
+        # 经验合成：LLM 从反馈中总结可复用经验 → 写入自动经验库（待人工提炼）
         try:
             from bidagent.memory.experience_synthesizer import synthesize_from_feedback
-            from bidagent.memory.vector_store import ExperienceStore
+            from bidagent.memory.auto_experience_store import AutoExperienceStore
             from bidagent.config import VECTOR_DIR
 
             experiences = synthesize_from_feedback(fb, patterns, self.llm)
             if experiences:
-                exp_store = ExperienceStore(VECTOR_DIR)
+                store = AutoExperienceStore(VECTOR_DIR)
                 for exp in experiences:
-                    exp_store.add_experience(
-                        exp,
-                        {"source": "post-feedback", "task_id": task_id}
-                    )
-                logger.info("反馈经验已写入向量库: %d 条", len(experiences))
+                    store.add(exp, {
+                        "source": "post-feedback",
+                        "task_id": task_id,
+                    })
+                logger.info("反馈经验已写入自动经验库: %d 条", len(experiences))
         except Exception:
             logger.warning("反馈经验合成失败(已忽略)", exc_info=True)
 
@@ -134,10 +134,12 @@ class PipelineService:
             )
             save_approved_dimension(spec, self.db_path, approved_by="web-feedback")
         else:
-            store = ExperienceStore(VECTOR_DIR)
-            store.add_experience(
+            # 拒绝的候选模式写入自动经验库（非 ChromaDB），供后续提炼参考
+            from bidagent.memory.auto_experience_store import AutoExperienceStore
+            auto_store = AutoExperienceStore(VECTOR_DIR)
+            auto_store.add(
                 f"[未通过反馈] {pattern.dimension_name}: {pattern.reason}",
-                {"dimension_name": pattern.dimension_name},
+                {"source": "post-feedback-rejected", "dimension_name": pattern.dimension_name},
             )
 
     async def run_self_audit_async(self, task_id: str, tender_report_json: dict,

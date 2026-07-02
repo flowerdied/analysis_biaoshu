@@ -77,7 +77,7 @@ def analyze(
     merged, conflicts = reduce_findings(findings)
     logger.info("提取 %d 条 finding → 归并 %d 维度, %d 冲突", len(findings), len(merged), len(conflicts))
     if used_experiences:
-        logger.info("本次参考了 %d 条历史经验", len(used_experiences))
+        logger.info("本次参考了 %d 条审核标准", len(used_experiences))
     _progress("reducing", "合并结果与冲突检测完成", 75)
 
     # 5) 未命中任何 chunk 的维度 → 视为缺失
@@ -111,22 +111,24 @@ def analyze(
         logger.warning("隐藏应标要求推理失败(已忽略)", exc_info=True)
         report.hidden_dimensions = []
 
-    # 8) 经验合成：LLM 从本次分析中总结可复用经验 → 写入向量库供后续分析参考
+    # 8) 经验合成：LLM 从本次分析中总结可复用经验 → 写入自动经验库（待人工提炼）
     _progress("experience", "正在总结分析经验...", 95)
     try:
         from bidagent.memory.experience_synthesizer import synthesize_from_report
-        from bidagent.memory.vector_store import ExperienceStore
+        from bidagent.memory.auto_experience_store import AutoExperienceStore
         from bidagent.config import VECTOR_DIR
 
         experiences = synthesize_from_report(report, llm)
         if experiences:
-            exp_store = ExperienceStore(VECTOR_DIR)
+            store = AutoExperienceStore(VECTOR_DIR)
+            doc_names = names if names else [os.path.basename(p) for p in paths]
             for exp in experiences:
-                exp_store.add_experience(
-                    exp,
-                    {"source": "post-analysis", "doc": ",".join(names) if names else "unknown"}
-                )
-            logger.info("分析经验已写入向量库: %d 条", len(experiences))
+                store.add(exp, {
+                    "source": "post-analysis",
+                    "doc_names": doc_names,
+                    "task_id": report.doc_id,
+                })
+            logger.info("分析经验已写入自动经验库: %d 条", len(experiences))
     except Exception:
         logger.warning("分析经验合成失败(已忽略)", exc_info=True)
 
@@ -141,11 +143,41 @@ def analyze(
 
     _progress("complete", "分析完成", 100)
 
-    # 保存分析历史
+    # 保存分析历史 — 关联本次产出的经验和提取参考的经验
     try:
         from bidagent.memory.analysis_history import AnalysisHistoryStore
+        from bidagent.memory.vector_store import ExperienceStore
         from bidagent.models import AnalysisRecord
+        from bidagent.config import VECTOR_DIR
+
         hist = AnalysisHistoryStore(db_path or DB_PATH)
+        exp_store = ExperienceStore(VECTOR_DIR)
+
+        # 找到本次分析中参考的经验在经验库中对应的 ID
+        linked_exp_ids: list[str] = []
+        if used_experiences:
+            all_entries = exp_store.list_all()  # 从 SQLite 获取所有结构化经验条目
+            for used_text in used_experiences:
+                for entry in all_entries:
+                    # 用前 60 字符匹配（经验文本可能被截断）
+                    if (entry.standard[:60] in used_text or used_text[:60] in entry.standard):
+                        if entry.id not in linked_exp_ids:
+                            linked_exp_ids.append(entry.id)
+
+        # 统计隐藏要求中来自经验的条数
+        exp_hidden = [h for h in report.hidden_dimensions if "经验" in h.category or "exp" in h.dimension_id.lower()]
+        # 统计隐藏要求中来自法规的条数
+        reg_hidden = [h for h in report.hidden_dimensions if h not in exp_hidden]
+
+        summary_parts = [
+            f"命中 {sum(1 for d in report.dimensions if d.found)}/{len(report.dimensions)}",
+            f"隐藏要求 {len(report.hidden_dimensions)}（法规 {len(reg_hidden)} + 经验 {len(exp_hidden)}）",
+        ]
+        if used_experiences:
+            summary_parts.append(f"参考审核标准 {len(used_experiences)} 条")
+        if linked_exp_ids:
+            summary_parts.append(f"关联经验 {linked_exp_ids}")
+
         hist.save(AnalysisRecord(
             task_id=report.doc_id or f"run_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}",
             doc_names=[os.path.basename(p) for p in paths],
@@ -153,7 +185,8 @@ def analyze(
             dimension_total=len(report.dimensions),
             hidden_count=len(report.hidden_dimensions),
             output_dir=out_dir or "",
-            report_summary=f"命中 {sum(1 for d in report.dimensions if d.found)}/{len(report.dimensions)}, 隐藏要求 {len(report.hidden_dimensions)}",
+            linked_experience_ids=linked_exp_ids,
+            report_summary="; ".join(summary_parts),
         ))
     except Exception:
         logger.warning("分析历史保存失败(已忽略)", exc_info=True)

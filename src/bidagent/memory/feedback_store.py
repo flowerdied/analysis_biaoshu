@@ -100,7 +100,7 @@ def extract_candidate_patterns(feedback: Feedback, llm: LLMClient) -> list[Candi
         query = f"{missed} {wrong} {feedback.raw[:200]}"
         tips = exp_store.query_experience(query, k=3)
         if tips:
-            prompt += "\n\n【历史相似反馈的经验】\n" + "\n".join(f"- {t}" for t in tips)
+            prompt += "\n\n【审核标准（强制执行，逐条核验）】\n" + "\n".join(f"- {t}" for t in tips) + "\n你必须逐条核验以上标准，判断反馈中涉及的维度是否与这些标准相关。"
     except Exception:
         logger.debug("经验库查询失败(已忽略)", exc_info=True)
 

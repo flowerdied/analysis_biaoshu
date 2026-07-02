@@ -15,23 +15,23 @@ def build_prompt(dim: DimensionSpec, chunk: Chunk) -> str:
         f"标书内容(页码 {chunk.page_start}-{chunk.page_end},章节「{chunk.section_path or '未知'}」):\n"
         f"\"\"\"\n{chunk.content}\n\"\"\"\n\n"
         f"要求:\n"
-        f"1) 若该段提到了本维度,found=true。value 用【一句话】提炼该维度在本段的具体要求,只写关键事实(金额/期限/形式/比例/条件等),≤60字,严禁照搬原文整段、严禁把多句原文拼进 value。\n"
+        f"1) 若该段提到了本维度,found=true。value 提炼该维度在本段的具体要求，完整描述所有关键信息（金额/期限/形式/比例/条件/规则等），不要遗漏细节。严禁照搬原文整段。\n"
         f"   evidence 必须给出本段原文逐字引用(verbatim_quote)+页码(page={chunk.page_start})+chunk_id={chunk.id}。\n"
         f"2) 若未提到,found=false,value 与 evidence 留空。\n"
         f"3) verbatim_quote 必须是上面内容的精确子串(可含原文标点),不得改写或臆造。\n"
         f"4) dimension_id 填 {dim.id},dimension_name 填 {dim.name},category 填 {dim.category}。"
     )
 
-def _query_experience_tips(dim: DimensionSpec) -> list[str]:
-    """查询经验库，返回该维度相关的历史经验提示（去重后）。"""
+def _load_all_standards() -> list[str]:
+    """读取 ChromaDB 中全部审核标准（用户已保存的）。"""
     try:
         from bidagent.memory.vector_store import ExperienceStore
         from bidagent.config import VECTOR_DIR
         exp_store = ExperienceStore(VECTOR_DIR)
-        tips = exp_store.query_experience(f"{dim.name} {dim.description}", k=2)
-        return [t for t in tips if t.strip()]
+        return exp_store.get_all_experiences()
     except Exception:
-        logger.debug("经验库查询失败(已忽略)", exc_info=True)
+        logger.debug("审核标准加载失败(已忽略)", exc_info=True)
+        return []
         return []
 
 
@@ -60,26 +60,24 @@ def extract_from_chunks(
     total = sum(len(chunk_ids) for chunk_ids in routing.values())
     i = 0
 
-    # 同维度经验缓存：每个维度只查一次经验库，所有 chunk 共享
-    dim_tips_cache: dict[str, list[str]] = {}
+    # 一次性加载全部审核标准（所有维度共享，不做过滤）
+    all_standards = _load_all_standards()
+    fresh_tips = [t for t in all_standards if t not in seen_tips and t.strip()]
+    if fresh_tips:
+        seen_tips.update(fresh_tips)
+        used_experiences.extend(fresh_tips)
 
     for dim_id, chunk_ids in routing.items():
         dim = dims_by_id[dim_id]
-
-        # 按维度缓存经验查询（只查一次，同维度 chunk 复用）
-        if dim_id not in dim_tips_cache:
-            dim_tips_cache[dim_id] = _query_experience_tips(dim)
-        all_tips = dim_tips_cache[dim_id]
-
-        # 从该维度的经验中过滤出全局未见过的
-        fresh_tips = [t for t in all_tips if t not in seen_tips]
+        # 构建审核标准追加文本（全部标准，每个维度都带上）
+        tips_suffix = ''
         if fresh_tips:
-            seen_tips.update(fresh_tips)
-            used_experiences.extend(fresh_tips)
-        # 构建经验追加文本（对同维度的 chunk 一致）
-        tips_suffix = ""
-        if fresh_tips:
-            tips_suffix = "\n\n【历史经验（仅供参考，勿盲从）】\n" + "\n".join(f"- {t}" for t in fresh_tips)
+            tips_suffix = (
+                '\n\n【审核标准（强制执行，逐条核验）】\n'
+                + '\n'.join(f'- 标准{i+1}: {t}' for i, t in enumerate(fresh_tips))
+                + '\n你必须逐条核验以上标准是否适用于本段内容。若适用，在 value 中明确记录核验结果；'
+                '若发现触发标准中描述的风险模式，risk_flag 标记为废标风险或失分风险。'
+            )
 
         for cid in chunk_ids:
             i += 1

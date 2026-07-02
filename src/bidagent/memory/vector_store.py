@@ -47,8 +47,19 @@ class ExperienceStore:
             created_at=row[5], updated_at=row[6],
         )
 
-    def list_all(self, category: str | None = None, search: str = "") -> list[ExperienceStandard]:
-        """列出经验条目,可按分类过滤和关键词搜索。"""
+    def _get_chroma_ids(self) -> set[str]:
+        """获取 ChromaDB 中已同步的条目 ID 集合（即用户手动保存过的）。"""
+        if self._col is None or self._col.count() == 0:
+            return set()
+        try:
+            res = self._col.get()
+            return set(res.get("ids") or [])
+        except Exception:
+            return set()
+
+    def list_all(self, category: str | None = None, search: str = "",
+                 *, chroma_only: bool = True) -> list[ExperienceStandard]:
+        """列出经验条目。chroma_only=True 时只返回已同步到 ChromaDB 的（用户保存过的）。"""
         with sqlite3.connect(self._db_path) as conn:
             sql = "SELECT * FROM experience_standards"
             params = ()
@@ -59,15 +70,19 @@ class ExperienceStore:
                 params += (f"%{search}%",)
             sql += " ORDER BY id"
             rows = conn.execute(sql, params).fetchall()
-        return [self._row_to_model(r) for r in rows]
+        results = [self._row_to_model(r) for r in rows]
+        if chroma_only:
+            saved_ids = self._get_chroma_ids()
+            results = [r for r in results if r.id in saved_ids]
+        return results
 
     def get_by_id(self, exp_id: str) -> ExperienceStandard | None:
         with sqlite3.connect(self._db_path) as conn:
             row = conn.execute("SELECT * FROM experience_standards WHERE id = ?", (exp_id,)).fetchone()
         return self._row_to_model(row) if row else None
 
-    def add(self, entry: ExperienceStandard) -> ExperienceStandard:
-        """创建经验条目,自动生成 id(SQL + Chroma)。"""
+    def add(self, entry: ExperienceStandard, *, sync_chroma: bool = True) -> ExperienceStandard:
+        """创建经验条目。sync_chroma=False 时只写 SQLite，不同步 ChromaDB。"""
         if not entry.id:
             with sqlite3.connect(self._db_path) as conn:
                 max_id = conn.execute("SELECT MAX(CAST(SUBSTR(id,2) AS INTEGER)) FROM experience_standards").fetchone()[0]
@@ -80,9 +95,8 @@ class ExperienceStore:
                 "INSERT OR REPLACE INTO experience_standards(id, standard, source, category, tags, created_at, updated_at) VALUES(?,?,?,?,?,?,?)",
                 (entry.id, entry.standard, entry.source, entry.category,
                  json.dumps(entry.tags, ensure_ascii=False), entry.created_at, entry.updated_at))
-        # 同步到 Chroma
-        self._sync_chroma(entry.id, entry.standard, {"category": entry.category, "id": entry.id})
-        logger.info("经验条目 %s 已创建", entry.id)
+        if sync_chroma:
+            self._sync_chroma(entry.id, entry.standard, {"category": entry.category, "id": entry.id})
         return entry
 
     def update(self, entry: ExperienceStandard) -> ExperienceStandard | None:

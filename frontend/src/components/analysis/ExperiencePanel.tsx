@@ -131,14 +131,14 @@ export default function ExperiencePanel({ contextDimensions, contextCategory }: 
     <div className="bg-white rounded-lg border p-4">
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-lg font-semibold">📝 经验知识库</h2>
+        <h2 className="text-lg font-semibold">📋 审核标准库</h2>
         <Button
           size="sm"
           variant="outline"
           className="border-amber-300 text-amber-600 hover:bg-amber-50"
           onClick={openCreate}
         >
-          + 新增经验
+          + 新增标准
         </Button>
       </div>
 
@@ -188,7 +188,7 @@ export default function ExperiencePanel({ contextDimensions, contextCategory }: 
 
       {!isLoading && items.length === 0 && (
         <p className="text-sm text-gray-400 py-8 text-center">
-          暂无经验数据，点击「新增经验」开始添加
+          暂无审核标准，点击「新增标准」开始添加
         </p>
       )}
 

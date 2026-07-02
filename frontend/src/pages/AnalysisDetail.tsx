@@ -73,15 +73,18 @@ export default function AnalysisDetail() {
   const [savingStandardIds, setSavingStandardIds] = useState<Set<number>>(new Set());
 
   const handleExtractStandards = async () => {
-    if (!task?.report) return;
+    const docId = task?.report?.doc_id;
+    if (!docId) return;
     setExtractingStandards(true);
     setStandardsError(null);
     try {
-      const result = await extractStandards({
-        dimensions: task.report.dimensions || [],
-        hidden_dimensions: task.report.hidden_dimensions || [],
-      });
-      setExtractedStandards(result.standards);
+      const result = await extractStandards(docId);
+      setExtractedStandards(result.standards.map((s: any) => ({
+        standard: s.standard || '',
+        source: s.source || '',
+        category: s.category || '商务',
+        id: s.id,
+      })));
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : '提取失败';
       setStandardsError(msg);
@@ -217,7 +220,7 @@ export default function AnalysisDetail() {
           {extractedStandards.length === 0 && (
             <div className="border-2 border-dashed rounded-lg p-4 text-center border-gray-300">
               <p className="text-sm text-gray-500 mb-3">
-                从本次分析结果中提炼可复用的"当...应..."标准，沉淀到经验知识库
+                从本次分析结果中提炼可复用的"当...应..."标准，沉淀到审核标准库
               </p>
               <Button
                 size="sm"

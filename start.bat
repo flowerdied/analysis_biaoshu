@@ -24,14 +24,13 @@ if errorlevel 1 (
   exit /b 1
 )
 
-REM ---- 3. 检查/安装 Web 依赖 ----
-python -c "import fastapi, uvicorn, dotenv" >nul 2>&1
+REM ---- 3. 检查/安装依赖（按 pyproject.toml 一次性装齐：web + 解析 + 报告所需）----
+python -c "import backend.main" >nul 2>&1
 if errorlevel 1 (
-  echo [提示] 缺少 Web 依赖，正在安装...
-  python -m pip install fastapi uvicorn python-multipart sse-starlette python-dotenv
+  echo [提示] 首次启动，正在按 pyproject.toml 安装依赖（含 chromadb 等，可能较慢）...
+  python -m pip install -e .
   if errorlevel 1 (
-    echo [错误] 依赖安装失败。请手动执行：
-    echo     python -m pip install fastapi uvicorn python-multipart sse-starlette python-dotenv
+    echo [错误] 依赖安装失败。请手动执行：python -m pip install -e .
     pause
     exit /b 1
   )
@@ -60,18 +59,15 @@ if not exist "frontend\dist\index.html" (
   popd
 )
 
-REM ---- 5. 探测本机局域网 IPv4 ----
+REM ---- 5. 探测本机局域网 IPv4（优先有默认网关的活动网卡，避开虚拟网卡）----
 set "LAN_IP="
-for /f "tokens=2 delims=:" %%a in ('ipconfig ^| findstr /i "IPv4"') do (
-  set "raw=%%a"
-  set "raw=!raw: =!"
-  if not defined LAN_IP set "LAN_IP=!raw!"
-)
+for /f "delims=" %%a in ('powershell -NoProfile -Command "try { (Get-NetIPConfiguration -ErrorAction Stop | Where-Object { $_.NetAdapter.Status -eq 'Up' -and $_.IPv4DefaultGateway -ne $null } | Select-Object -First 1).IPv4Address.IPAddress } catch { '' }"') do set "LAN_IP=%%a"
 if not defined LAN_IP set "LAN_IP=127.0.0.1"
+if "%LAN_IP%"=="" set "LAN_IP=127.0.0.1"
 
 echo.
 echo ============================================================
-echo   服务已启动！
+echo   服务正在启动...
 echo   本机访问：  http://127.0.0.1:8000
 echo   同事访问：  http://%LAN_IP%:8000   （同一办公室局域网）
 echo.
@@ -84,9 +80,8 @@ echo   关闭此窗口即停止服务。
 echo ============================================================
 echo.
 
-start "" "http://%LAN_IP%:8000"
-
-REM ---- 6. 启动后端（同时托管前端）----
+REM ---- 6. 延迟 5 秒打开浏览器（等 uvicorn 绑定端口），再前台启动服务 ----
+start "" /b powershell -NoProfile -Command "Start-Sleep -Seconds 5; Start-Process 'http://%LAN_IP%:8000'"
 python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
 
 pause

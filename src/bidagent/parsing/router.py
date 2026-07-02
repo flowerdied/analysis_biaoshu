@@ -22,15 +22,22 @@ def parse_file(path: str, doc_id: str, *, enable_ocr: bool = False) -> list[Chun
         return parse_digital_pdf(path, doc_id)
     if kind == "docx":
         # Word 没有原生页码，先转 PDF 再用 PDF 解析器，获得真实页码定位。
-        # 转换失败时降级到原始 DOCX 解析器。
         from bidagent.parsing.office_convert import convert_to
+        from bidagent.parsing.pdf_digital import parse_digital_pdf
         import tempfile
+        ext = Path(path).suffix.lower()
         try:
             tmpdir = tempfile.mkdtemp(prefix="bidagent_doc2pdf_")
             pdf_path = convert_to(path, "pdf", tmpdir)
-            from bidagent.parsing.pdf_digital import parse_digital_pdf
             return parse_digital_pdf(pdf_path, doc_id)
         except Exception:
+            # 旧版二进制 .doc 必须经 LibreOffice 转换（python-docx 读不了）。
+            # 此时不能降级——应让 convert_to 的可操作错误（“请安装 LibreOffice”）
+            # 直接抛给用户，而不是吞掉后降级到 parse_docx 报一条没用的
+            # “legacy .doc not supported”。
+            if ext == ".doc":
+                raise
+            # .docx 转换失败可降级到 python-docx 直读（仅丢失页码）。
             import logging
             logging.getLogger(__name__).warning(
                 "DOCX→PDF 转换失败，降级到原始 DOCX 解析（无页码）: %s", path, exc_info=True
